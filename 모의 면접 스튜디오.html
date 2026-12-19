@@ -1,0 +1,1371 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>모의 면접 스튜디오</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="모의 면접 스튜디오. 대학 입학 면접 질문 44개 중 골라 한 문항씩 답하고, 카메라로 고개·시선·자세 변화를 재서 100점에서 감점하는 연습 화면. 공유 페이지에서는 카메라가 막혀 시뮬레이션 버튼으로 체험하고 결과를 JSON·CSV로 받을 수 있다. 면접 연습, 면접 시뮬레이터.">
+<style>
+/* 레이아웃: 상단 제목 + 우측 상단 점수 / 좌측 카메라+실시간 지표 / 우측 현재 질문 카드. 모바일은 질문 → 카메라 → 지표 순서 */
+:root {
+  --bg: #f1f1ee;
+  --card: #ffffff;
+  --card-soft: #f7f7f4;
+  --line: #e2e1dc;
+  --fg: #1d2127;
+  --fg-dim: #6b727c;
+  --accent: #cf4b43;
+  --accent-ink: #ffffff;
+  --accent-soft: #fbe9e6;
+  --accent-soft-ink: #a93a33;
+  --good: #1f9d63;
+  --warn: #b7791f;
+  --bad: #cf4b43;
+  --cam-bg: #14171c;
+  --cam-line: #2a303a;
+  --cam-fg: #e9edf2;
+  --cam-dim: #8b95a3;
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101317; --card: #1a1e24; --card-soft: #20252c; --line: #2c323b;
+    --fg: #eceff3; --fg-dim: #98a1ad; --accent: #e5675e; --accent-ink: #1b0907;
+    --accent-soft: #3a1f1d; --accent-soft-ink: #ffb4ad; --good: #4cd08a; --warn: #f2b84b; --bad: #ff7b72;
+    --cam-bg: #0c0e11; --cam-line: #262b33;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101317; --card: #1a1e24; --card-soft: #20252c; --line: #2c323b;
+  --fg: #eceff3; --fg-dim: #98a1ad; --accent: #e5675e; --accent-ink: #1b0907;
+  --accent-soft: #3a1f1d; --accent-soft-ink: #ffb4ad; --good: #4cd08a; --warn: #f2b84b; --bad: #ff7b72;
+  --cam-bg: #0c0e11; --cam-line: #262b33;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+
+.page { width: min(1180px, 100%); margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+
+/* ---------- 상단 ---------- */
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 24px; flex-wrap: wrap; }
+.eyebrow { font: 600 11px/1 var(--mono); letter-spacing: .14em; color: var(--fg-dim); margin-bottom: 10px; }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.15; letter-spacing: -0.03em; font-weight: 800; }
+.sub { margin-top: 8px; color: var(--fg-dim); font-size: 14px; }
+.top-right { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.pill { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 44px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.scorecard { min-width: 168px; padding: 8px 16px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.scorecard .cap { font: 600 10px/1 var(--mono); letter-spacing: .14em; color: var(--fg-dim); }
+.scorecard .num { font-size: 30px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.scorecard .num small { font-size: 13px; font-weight: 500; color: var(--fg-dim); }
+.scorecard .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.scorecard .fill { height: 100%; width: 100%; background: var(--good); transition: width .3s, background .3s; }
+.scorecard.off .num { color: var(--fg-dim); }
+.scorecard .flash { min-height: 16px; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--bad); }
+
+/* ---------- 카드 공통 ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-weight: 600; font-size: 14px; }
+.btn:hover:not(:disabled) { border-color: var(--fg-dim); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); min-height: 52px; font-size: 16px; font-weight: 700; width: 100%; }
+.btn.primary:hover:not(:disabled) { filter: brightness(.95); border-color: var(--accent); }
+.linkbtn { background: none; border: 0; padding: 6px 2px; color: var(--fg-dim); font-size: 13px; font-weight: 600; }
+.linkbtn:hover:not(:disabled) { color: var(--fg); }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- 면접 설정 ---------- */
+.setup { padding: 0; }
+.setup > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 14px 20px; cursor: pointer; font-weight: 700; font-size: 14px; }
+.setup > summary::-webkit-details-marker { display: none; }
+.setup > summary .meta { color: var(--fg-dim); font-weight: 500; font-size: 13px; margin-left: auto; text-align: right; }
+.setup .body { padding: 4px 20px 20px; display: grid; gap: 16px; border-top: 1px solid var(--line); }
+.setup .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; padding-top: 14px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > label, .field > .lbl { font-size: 12px; color: var(--fg-dim); font-weight: 600; }
+select { min-height: 40px; background: var(--card-soft); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; font: inherit; max-width: 100%; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card-soft); font-size: 13px; font-weight: 600; color: var(--fg-dim); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-ink); }
+.chk { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; min-height: 40px; }
+.chk input { width: 18px; height: 18px; accent-color: var(--accent); }
+.setup .note { font-size: 12px; color: var(--fg-dim); }
+
+/* ---------- 본문 그리드 ---------- */
+.grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: "cam q" "metrics q"; gap: 20px; align-items: start; }
+#camPanel { grid-area: cam; } #qCard { grid-area: q; } #metrics { grid-area: metrics; }
+
+/* 카메라 */
+.cam { position: relative; background: var(--cam-bg); border-color: var(--cam-line); color: var(--cam-fg); min-height: 380px; overflow: hidden; display: grid; }
+.cam .grid-bg { position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(255,255,255,.07) 1px, transparent 1px); background-size: 22px 22px; }
+.cam video, .cam canvas.ov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cam canvas.ov { pointer-events: none; }
+.cam .chip-s { position: absolute; top: 14px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--cam-line); background: rgba(12,14,17,.7); font: 600 11px/1 var(--mono); letter-spacing: .1em; display: inline-flex; align-items: center; gap: 8px; }
+.cam .chip-s.l { left: 14px; } .cam .chip-s.r { right: 14px; color: var(--cam-dim); }
+.cam .dot { width: 7px; height: 7px; border-radius: 50%; background: #6b7380; }
+.cam[data-state="on"] .dot, .cam[data-state="sim"] .dot { background: #4cd08a; }
+.cam[data-state="calibrating"] .dot, .cam[data-state="starting"] .dot { background: #f2b84b; }
+.cam-center { position: relative; align-self: center; justify-self: center; text-align: center; padding: 70px 24px 90px; display: grid; gap: 8px; justify-items: center; max-width: 440px; }
+.cam-center .face { width: 110px; height: 110px; margin-bottom: 8px; color: var(--cam-dim); }
+.cam-center h2 { font-size: 15px; font-weight: 700; }
+.cam-center p { font-size: 13px; color: var(--cam-dim); }
+.cam-center .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+.cam .btn { background: rgba(255,255,255,.06); border-color: var(--cam-line); color: var(--cam-fg); min-height: 40px; }
+.cam .btn:hover:not(:disabled) { border-color: var(--cam-dim); }
+.cam-bar { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cam-bar .priv { font-size: 12px; color: var(--cam-dim); display: inline-flex; gap: 6px; align-items: center; }
+.cam-live { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(12,14,17,.75); font-size: 13px; font-weight: 700; }
+.cam-live.bad { color: #ff9a92; } .cam-live.ok { color: #7be0ac; }
+.cam-progress { width: 220px; height: 5px; border-radius: 3px; background: var(--cam-line); overflow: hidden; }
+.cam-progress i { display: block; height: 100%; width: 0; background: #f2b84b; }
+.sim { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(320px, 100%); margin-top: 8px; }
+.tog { min-height: 40px; border-radius: 10px; border: 1px solid var(--cam-line); background: rgba(255,255,255,.06); color: var(--cam-fg); font-size: 13px; font-weight: 600; user-select: none; touch-action: none; }
+.tog[aria-pressed="true"] { background: #ff7b72; border-color: #ff7b72; color: #240906; }
+
+/* 지표 */
+.metrics h2 { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.metrics h2 .upd { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--fg-dim); }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.mcard { padding: 14px 16px; min-height: 112px; display: grid; align-content: start; gap: 4px; }
+.mcard .t { font-size: 12px; font-weight: 700; color: var(--fg-dim); display: flex; align-items: center; gap: 6px; }
+.mcard .v { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.mcard .v.good { color: var(--good); } .mcard .v.bad { color: var(--bad); } .mcard .v.warn { color: var(--warn); }
+.mcard .s { font-size: 12px; color: var(--fg-dim); line-height: 1.5; }
+.privacy { margin-top: 12px; font-size: 12px; color: var(--fg-dim); display: flex; gap: 6px; align-items: center; }
+
+/* 질문 카드 */
+.qcard { padding: 22px; display: grid; gap: 16px; position: sticky; top: 16px; }
+.qhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; color: var(--fg-dim); }
+.qhead .l { display: inline-flex; align-items: center; gap: 8px; }
+.qhead .cnt { font: 700 13px/1 var(--mono); color: var(--fg); }
+.qhead .cnt span { color: var(--fg-dim); font-weight: 500; }
+.tag { display: inline-block; justify-self: start; padding: 4px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 12px; font-weight: 700; }
+.qtext { font-size: clamp(22px, 2.6vw, 28px); line-height: 1.35; letter-spacing: -.03em; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
+.qdesc { font-size: 13px; color: var(--fg-dim); }
+.qdesc b { color: var(--fg); font-weight: 700; }
+.timer { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--card-soft); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--fg-dim); font-weight: 600; }
+.timer .tv { font: 800 22px/1 var(--mono); color: var(--fg); font-variant-numeric: tabular-nums; }
+.timer .tv small { font-size: 12px; color: var(--fg-dim); font-weight: 500; }
+.timer.over .tv { color: var(--warn); }
+.answerwrap { display: grid; gap: 6px; }
+.answerwrap .st { font-size: 12px; color: var(--fg-dim); display: flex; justify-content: space-between; gap: 8px; }
+.answerwrap .st.live b { color: var(--good); }
+textarea { width: 100%; min-height: 104px; max-height: 30vh; resize: vertical; background: var(--card-soft); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }
+.nav { display: flex; justify-content: space-between; align-items: center; }
+.msg { font-size: 13px; color: var(--bad); min-height: 1em; }
+.endrow { display: flex; justify-content: center; }
+
+/* ---------- 결과 ---------- */
+.result { display: grid; gap: 20px; }
+.res-top { padding: 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.res-top .big { font-size: 64px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.res-top .big small { font-size: 18px; color: var(--fg-dim); font-weight: 500; }
+.res-top .info { display: grid; gap: 4px; font-size: 13px; color: var(--fg-dim); flex: 1; min-width: 220px; }
+.res-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.res-actions .btn { width: auto; }
+.res-actions .btn.primary { min-height: 42px; font-size: 14px; width: auto; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--fg-dim); font-weight: 600; font-size: 12px; white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sec { padding: 20px; display: grid; gap: 12px; }
+.sec h3 { font-size: 15px; font-weight: 800; }
+.qres { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; }
+.qres:first-of-type { border-top: 0; padding-top: 0; }
+.qres .q { font-weight: 800; letter-spacing: -.02em; }
+.qres .a { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card-soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.qres .a.empty { color: var(--fg-dim); }
+.qres .m { font-size: 12px; color: var(--fg-dim); display: flex; gap: 12px; flex-wrap: wrap; }
+.guide summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent-soft-ink); }
+.guide .gb { display: grid; gap: 10px; padding-top: 8px; font-size: 13px; }
+.guide h4 { margin: 0 0 4px; font-size: 12px; color: var(--fg-dim); }
+.guide ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.guide .ex { background: var(--card-soft); border-radius: 10px; padding: 10px 12px; }
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "q" "cam" "metrics"; }
+  .qcard { position: static; }
+  .cam { min-height: 320px; }
+}
+@media (max-width: 560px) {
+  .mgrid { grid-template-columns: minmax(0, 1fr); }
+  .top-right { width: 100%; } .pill, .scorecard { flex: 1; }
+  .setup > summary .meta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+</style>
+
+<div class="page">
+
+  <header class="top">
+    <div>
+      <div class="eyebrow">INTERVIEW LAB / STUDIO</div>
+      <h1>모의 면접 스튜디오</h1>
+      <p class="sub">실전처럼 답변하고, 나의 발언과 자세를 점검해 보세요.</p>
+    </div>
+    <div class="top-right">
+      <div class="pill"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="recPill">질문당 권장 1분</span></div>
+      <div class="scorecard off" id="scoreCard" aria-label="점수판">
+        <div class="cap">SCORE</div>
+        <div class="num"><span id="scoreNum">100</span><small> / 100</small></div>
+        <div class="bar"><div class="fill" id="scoreFill"></div></div>
+        <div class="flash" id="flash" aria-live="polite"></div>
+      </div>
+    </div>
+  </header>
+
+  <details class="card setup" id="setup" open>
+    <summary><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>면접 설정<span class="meta" id="setupMeta"></span></summary>
+    <div class="body">
+      <div class="row">
+        <div class="field"><label for="setSel">면접 종류</label><select id="setSel"></select></div>
+        <div class="field"><label for="profileSel">감점 기준</label><select id="profileSel"></select></div>
+        <div class="field"><label for="countSel">질문 수</label><select id="countSel"></select></div>
+        <label class="chk"><input type="checkbox" id="shuffleChk" checked>질문 섞기</label>
+        <label class="chk"><input type="checkbox" id="hintChk" checked>답변 키워드 힌트</label>
+        <button class="linkbtn" id="redrawBtn" type="button">질문 다시 뽑기</button>
+      </div>
+      <div class="field"><span class="lbl">질문 분류</span><div class="chips" id="catChips"></div></div>
+      <p class="note" id="setNote"></p>
+    </div>
+  </details>
+
+  <main class="grid" id="studio">
+
+    <section class="card cam" id="camPanel" data-state="off" aria-label="카메라">
+      <div class="grid-bg"></div>
+      <video id="video" playsinline muted hidden></video>
+      <canvas class="ov" id="overlay" hidden></canvas>
+      <div class="chip-s l"><span class="dot"></span><span id="camChip">CAMERA OFF</span></div>
+      <div class="chip-s r" id="camId">CAM / 01</div>
+
+      <div class="cam-center" id="camCenter">
+        <svg class="face" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 40V24a2 2 0 0 1 2-2h16M80 22h16a2 2 0 0 1 2 2v16M98 80v16a2 2 0 0 1-2 2H80M40 98H24a2 2 0 0 1-2-2V80" stroke="#e8786f" stroke-width="2.2"/>
+          <circle cx="60" cy="52" r="15"/><path d="M34 96c2-16 14-24 26-24s24 8 26 24"/>
+        </svg>
+        <h2 id="camTitle">카메라가 꺼져 있어요</h2>
+        <p id="camDesc">카메라를 켜면 자세 측정을 할 수 있어요.</p>
+        <div class="cam-progress" id="camProg" hidden><i></i></div>
+        <div class="row" id="camFallback" hidden>
+          <button class="btn" id="simBtn" type="button">시뮬레이션으로 체험</button>
+          <button class="btn" id="noCamBtn" type="button">카메라 없이 연습</button>
+        </div>
+        <div class="sim" id="simPad" hidden>
+          <button type="button" class="tog" data-k="head" aria-pressed="false">고개 돌리기</button>
+          <button type="button" class="tog" data-k="eye" aria-pressed="false">시선 돌리기</button>
+          <button type="button" class="tog" data-k="body" aria-pressed="false">어깨 기울이기</button>
+          <button type="button" class="tog" data-k="face" aria-pressed="false">얼굴 사라짐</button>
+        </div>
+      </div>
+
+      <div class="cam-live" id="camLive" hidden></div>
+      <div class="cam-bar">
+        <button class="btn" id="camBtn" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="camBtnText">카메라 켜기</span></button>
+        <span class="priv"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>영상은 기기에서만 처리</span>
+      </div>
+    </section>
+
+    <section class="metrics" id="metrics" aria-label="실시간 면접 지표">
+      <h2><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>실시간 면접 지표<span class="upd" id="updTxt">● 연습 시작 후 업데이트</span></h2>
+      <div class="mgrid">
+        <div class="card mcard"><div class="t"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M6 21v-5a6 6 0 0 1 12 0v5"/></svg>자세 분석</div><div class="v" id="mPoseV">—</div><div class="s" id="mPoseS">카메라를 켜면 측정됩니다</div></div>
+        <div class="card mcard"><div class="t"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M8 7v10M4 10v4M16 7v10M20 10v4"/></svg>발언 분석</div><div class="v" id="mSpeechV">—</div><div class="s" id="mSpeechS">전사 또는 직접 입력으로 확인</div></div>
+        <div class="card mcard"><div class="t"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15c1.2 1.3 2.5 2 4 2s2.8-.7 4-2M9 9.5h.01M15 9.5h.01"/></svg>긴장도 (추정)</div><div class="v" id="mTenV">—</div><div class="s" id="mTenS">시선·고개·자세 변화로 추정</div></div>
+        <div class="card mcard"><div class="t"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>연습 감점</div><div class="v" id="mPenV">—</div><div class="s" id="mPenS">개선점을 확인하는 연습 지표</div></div>
+      </div>
+      <p class="privacy"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>점수는 고개·시선·어깨·얼굴 위치의 변화량만 반영합니다. 긴장도는 그 변화가 얼마나 심했는지로 본 추정일 뿐 실제 감정과 다를 수 있고, 점수와 합격 여부에는 반영되지 않습니다.</p>
+    </section>
+
+    <section class="card qcard" id="qCard" aria-label="현재 질문">
+      <div class="qhead"><span class="l"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h14v12H9l-4 4z"/></svg>현재 질문</span><span class="cnt" id="qCnt">01 <span>/ 05</span></span></div>
+      <span class="tag" id="qTag">자기 PR</span>
+      <h2 class="qtext" id="qText">질문을 불러오는 중…</h2>
+      <p class="qdesc" id="qDesc"></p>
+      <div class="timer" id="timer"><span>답변 시간</span><span class="tv"><span id="tNow">00:00</span> <small>/ <span id="tMax">01:00</span></small></span></div>
+      <div class="answerwrap" id="answerWrap" hidden>
+        <div class="st" id="speechSt">
+          <span id="speechTxt">내 답변</span>
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <span id="charCnt"></span>
+            <button type="button" class="linkbtn" id="micToggleBtn" style="padding:2px 6px;font-size:12px;">음성 끄기</button>
+          </span>
+        </div>
+        <textarea id="answer" placeholder="말하면 여기에 받아 적힙니다. 직접 입력하거나 고칠 수도 있어요." aria-label="내 답변"></textarea>
+      </div>
+      <button class="btn primary" id="primaryBtn" type="button"><span id="primaryTxt">면접 시작하기</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div class="msg" id="qMsg" aria-live="polite"></div>
+      <div class="nav">
+        <button class="linkbtn" id="prevBtn" type="button">← 이전 질문</button>
+        <button class="linkbtn" id="nextBtn" type="button">다음 질문 ›</button>
+      </div>
+      <div class="endrow" id="endRow" hidden><button class="linkbtn" id="endBtn" type="button">면접 종료하고 결과 보기</button></div>
+    </section>
+  </main>
+
+  <section class="result" id="result" hidden aria-label="면접 결과">
+    <div class="card res-top">
+      <div class="big"><span id="resScore">100</span><small> / 100</small></div>
+      <div class="info"><div id="resSet"></div><div id="resMode"></div></div>
+      <div class="res-actions">
+        <button class="btn primary" id="dlJson" type="button">결과 JSON 받기</button>
+        <button class="btn" id="dlCsv" type="button">질문·답변·점수 CSV 받기</button>
+        <button class="btn" id="restart" type="button">다시 연습하기</button>
+      </div>
+    </div>
+    <div class="card sec"><h3>항목별 감점</h3><div class="tablewrap"><table id="catTable"></table></div></div>
+    <div class="card sec"><h3>질문별 답변과 점수</h3><div id="qResults"></div></div>
+  </section>
+
+</div>
+
+<script>window.__INLINE__={"data/sets.json": [{"id": "university", "title": "대학 입학 면접", "file": "data/university.json", "available": true}, {"id": "company", "title": "입사 면접 (준비 중)", "file": null, "available": false}], "data/university.json": {"id": "university", "title": "대학 입학 면접", "recommended_sec": 60, "note": "질문·답변 키워드·감점 포인트·답변 예시는 제공받은 「면접 질문 리스트」 PDF 내용입니다.", "categories": [{"id": "pr", "title": "자기 PR", "full_title": "자기 PR 질문", "questions": [{"id": "UNI-PR-01", "question": "자기소개를 해보세요.", "keywords": [{"label": "전공 적합성", "hint": "지원 학과와 관련된 나의 핵심 학업 역량 또는 흥미 제시"}, {"label": "학교 활동 근거", "hint": "동아리, 학생회, 교과 수업 등 고교 생활 중 구체적인 활동 연계"}, {"label": "대학 학업 포부", "hint": "입학 후 해당 학과에서 어떻게 성장하고 학습할 것인지 연결"}], "deductions": ["고교 생활과 무관한 어릴 적 성장 배경이나 가족 소개 위주로 답변을 채우는 경우", "지원한 대학교 및 전공 명칭을 잘못 말하거나 지나치게 암기한 티를 내며 로봇처럼 말하는 경우", "\"저의 장점은 협업 능력입니다. 동아리 활동 당시...\"와 같이 직무 중심의 회사 면접용 틀에 박힌 표현을 그대로 쓰는 경우"], "example": "안녕하세요, 고등학교 시절 [동아리/교과 활동 등 구체적 활동명]을 통해 [지원 학과 관련 지식/흥미]를 키우며, [대학명] [학과명]에서 학문의 깊이를 더하고자 지원한 [이름]입니다. 당시 저는...", "source": "교육부 공식 블로그"}, {"id": "UNI-PR-02", "question": "본인을 어떤 사람이라고 생각하십니까?", "keywords": [{"label": "가치관 기반의 인성", "hint": "고교 시절을 관통하는 나의 중심 가치나 태도 설정"}, {"label": "학교 실천 사례", "hint": "그 성향이 긍정적으로 발휘되었던 학급 활동이나 동아리 경험 공유"}, {"label": "대학 생활의 기대 효과", "hint": "해당 성향이 입학 후 학과 동기들과의 협업 및 학업에 줄 긍정적 영향 연결"}], "deductions": ["\"성실한 사람입니다\", \"노력하는 사람입니다\"와 같이 누구나 할 수 있는 평범하고 추상적인 단어만 반복하는 경우", "본인의 성향을 지나치게 과장하느라 학생부나 자기소개서 기록과 어긋나는 성격을 주장하는 경우", "단순히 성격이 좋다는 식의 친목 위주 성향만 강조하여 대학 학업에 필요한 자질을 보여주지 못하는 경우"], "example": "저는 [나를 표현하는 핵심 키워드/성향]을 지닌 사람이라고 생각합니다. 실제로 고등학교 시절 [구체적인 학교 활동명]을 진행할 때도 이러한 성향을 바탕으로...", "source": "교육부 공식 블로그"}, {"id": "UNI-PR-03", "question": "자신의 장점은 무엇입니까?", "keywords": [{"label": "학업 및 대학 탐구 역량", "hint": "지적 호기심이나 과제 집착력 등 전공 공부에 도움 되는 장점 채택"}, {"label": "교과 활동 연계", "hint": "수업 시간의 발표, 수행평가, 실험 등 학생부에 기록된 활동을 근거로 제시"}, {"label": "전공 학업에의 적용", "hint": "그 장점이 대학 입학 후 전공 심화 학습이나 연구 과정에 어떻게 기여할지 연결"}], "deductions": ["\"인사를 잘합니다\", \"성격이 밝습니다\"와 같이 대학에서의 수학 능력과 관련성이 떨어지는 일상적 장점을 드는 경우", "장점을 증명할 고등학교 시절의 구체적인 가시적 활동이나 일화 없이 말로만 잘한다고 주장하는 경우", "\"저의 장점은 협업 능력입니다. 동아리 활동 당시...\"와 같이 직무 역량을 강조하는 취업 면접용 표현을 쓰는 경우"], "example": "저의 가장 큰 장점은 모르는 개념이 나오면 끝까지 탐구해 내는 과제 집착력입니다. 고등학교 2학년 [교과목명] 수행평가 당시 교과서에 짧게 소개된 [개념/이론명]에 호기심이 생겨 관련 논문과 전문 서적을 찾아보며 스스로 궁금증을 해결했던 경험이 있습니다. 이러한 탐구적 자세는...", "source": "국제대학교 입학정보"}, {"id": "UNI-PR-04", "question": "자신의 단점은 무엇입니까?", "keywords": [{"label": "업무 성향의 약점", "hint": "학업이나 활동 과정에서 나타나는 성향 중 치명적이지 않은 약점 선택"}, {"label": "성찰과 깨달음", "hint": "고등학교 시절 그 단점으로 인해 아쉬움을 느꼈던 구체적인 경험 솔직히 인정"}, {"label": "보완 노력을 통한 변화", "hint": "단점을 극복하기 위해 현재 어떤 실천적인 노력을 하고 있는지 구체적 행동 제시"}], "deductions": ["\"단점이 없습니다\"와 같이 자신을 돌아보는 성찰 역량이 부족해 보이는 답변을 하는 경우", "\"시간 계산을 못 해 지각을 자주 합니다\" 등 대학 공동체 생활이나 학업 수행에 치명적인 약점을 말하는 경우", "단점만 장황하게 설명하고 이를 고치기 위한 노력이나 극복 과정을 전혀 언급하지 않는 경우"], "example": "저의 단점은 한 가지 과제에 몰두하면 완벽히 처리하려는 성향 때문에 초기 계획보다 시간이 조금 더 걸린다는 점입니다. 실제로 고등학교 2학년 당시에...", "source": "교육부 공식 블로그"}, {"id": "UNI-PR-05", "question": "자신이 가진 좋은습관과 나쁜 습관은 무엇입니까?", "keywords": [{"label": "학업적 선순환 습관", "hint": "메모나 오답 노트 작성 등 대학 학업에 직접적으로 도움을 주는 긍정적 태도 제시"}, {"label": "솔직한 일상적 약점", "hint": "생활 패턴이나 행동 양식 중 고교 생활에 치명적이지 않은 작은 약점 선택"}, {"label": "보완 장치 작동", "hint": "나쁜 습관이 발휘되지 않도록 스스로 통제하고 교정하는 구체적인 행동 연계"}], "deductions": ["좋은 습관을 자랑하느라 너무 많은 시간을 쓰고, 나쁜 습관은 없다는 식으로 얼버무리는 경우", "\"밤샘 스마트폰 사용으로 수업 시간에 졸곤 합니다\"와 같이 대학 수학 태도를 의심케 하는 치명적 습관을 대는 경우", "\"좋은 습관은 계획 세우기이고 나쁜 습관은 미루기입니다\"처럼 앞뒤가 맞지 않고 모순되는 성향을 나열하는 경우"], "example": "저의 좋은 습관은 매일 아침 당일의 학습 목표를 플래너에 세분화하여 기록하는 것이며, 나쁜 습관은 한 번에 여러 과제를 완벽히 끝내려다 과도한 피로감을 느끼는 점입니다. 이를 극복하고자 현재는...", "source": "국제대학교 입학정보"}, {"id": "UNI-PR-06", "question": "형제 관계가 어떻게 되시나요? 형제자매와 비교했을 때 자신의 장단점은 무엇인가요?", "keywords": [{"label": "가정 내 역할 인지", "hint": "형제 관계 속에서 자연스럽게 체득한 나의 행동 양식 파악"}, {"label": "객관적 성향 비교", "hint": "상대와의 차이점을 통해 나의 장점과 단점을 이성적으로 도출"}, {"label": "공동체 역량 연결", "hint": "가정에서 배운 소통과 조율 태도를 대학 생활로 확장"}], "deductions": ["\"형과 다르게 저는 철이 없습니다\"처럼 지나치게 감정적이거나 비하하는 표현을 쓰는 경우", "단순한 서열 관계나 성격 차이만 나열하고 대학 학업 및 단체 생활과의 연관성을 찾지 못하는 경우", "상대방의 단점만 깎아내리며 나를 돋보이게 하려는 이기적인 인성을 보여주는 경우"], "example": "저는 [형/누나/동생 등]과 비교했을 때 주변 학우들의 의견을 묵묵히 경청하고 수용하는 포용력이 장점인 반면, 갈등 상황에서 강한 주장을 펼치기 주저하는 신중함이 단점입니다. 실제로 가정 내에서...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-PR-07", "question": "우수한 다른 학생들도 많은데 학생을 뽑아야 하는 이유는 무엇입니까?", "keywords": [{"label": "독창적 탐구 열정", "hint": "성적 지표를 넘어 지원 전공을 대하는 나만의 깊이 있는 학업 태도 강조"}, {"label": "고교 활동의 차별성", "hint": "교과 세특이나 동아리 활동 중 나만이 주도적으로 몰두했던 경험 연계"}, {"label": "대학 성장의 잠재력", "hint": "입학 후 전공 학문을 발전시키고 학과에 긍정적 시너지를 낼 가능성 제시"}], "deductions": ["\"성적이 높아서\", \"상장을 많이 받아서\" 등 정량적 지표만 서류 내용 그대로 단순 반복하는 경우", "\"다른 학생들보다 제가 무조건 열심히 할 수 있습니다\"와 같이 근거 없는 무리한 자신감만 내비치는 경우", "타 지원자들의 역량을 깎아내리거나 비교하며 자신을 지나치게 과시하는 오만한 인성을 보여주는 경우"], "example": "우수한 학생들이 많겠지만, 제가 선발되어야 하는 이유는 지원 전공의 [핵심 개념/학업 영역]에 대해 스스로 질문을 던지고 끝까지 파고드는 과제 집착력이 있기 때문입니다. 고등학교 시절...", "source": "교육부 공식 블로그"}, {"id": "UNI-PR-08", "question": "지금까지 살면서 가장 보람 있던 경험은 무엇입니까?", "keywords": [{"label": "이타적 가치 창출", "hint": "개인의 이익이 아닌 학급, 동아리, 지역사회 등 타인에게 도움을 준 경험 선정"}, {"label": "과정 중심의 몰입", "hint": "결과물 자체보다 공동의 문제를 해결하기 위해 내가 주도적으로 헌신한 행동 강조"}, {"label": "내면적 성취와 성장", "hint": "그 경험을 통해 타인과 협력하는 법을 배우고 가치관이 한 단계 성숙해진 계기 연결"}], "deductions": ["\"성적이 오른 것\", \"대회에서 상을 받은 것\" 등 오직 개인의 정량적 스펙 상승에만 초점을 맞추는 경우", "\"몸은 힘들었지만 보람찼다\"와 같이 상투적이고 일차적인 감상만을 늘어놓아 깊이 있는 성찰을 보여주지 못하는 경우", "내가 주도한 역할 없이 팀 전체가 이뤄낸 성과 뒤에 묻어가며 나의 기여도를 설명하지 못하는 경우"], "example": "제가 살면서 가장 보람을 느꼈던 경험은 고등학교 2학년 당시 [동아리/봉사 활동명] 활동을 통해 주변 이웃들에게 실질적인 변화를 선물했던 순간입니다. 당시 저는...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-PR-09", "question": "학업활동, 진로활동, 동아리활동 등 가장 중점을 둔 학교활동은 무엇입니까?", "keywords": [{"label": "활동의 주도성과 일관성", "hint": "여러 활동 중 전공 흥미와 학업 역량을 가장 깊이 있게 확장한 활동 선정"}, {"label": "심화 탐구 과정", "hint": "단순 참여에 그치지 않고 호기심을 해결하기 위해 문헌을 조사하거나 실험을 설계한 행동 강조"}, {"label": "전공 수학 능력 연계", "hint": "그 활동을 통해 기른 역량이 대학 입학 후 전공 공부에 어떻게 기반이 될지 연결"}], "deductions": ["학생부에 기록된 학업, 진로, 동아리 활동 내용을 구체적 맥락 없이 단순히 열거하기만 하는 경우", "\"선생님이 시켜서\", \"학과에 유리하다고 해서\" 등 타인의 권유나 의무감에 의해 수동적으로 참여했음을 드러내는 경우", "활동의 외적인 규모나 결과(수상, 완성도)만 자랑하고 그 안에서 내가 배우고 성장한 내면의 변화를 빠뜨리는 경우"], "example": "제가 고등학교 시절 가장 중점을 두었던 학교활동은 [동아리명/교과 심화 활동]을 통해 전공 관련 주제를 자기주도적으로 파고들었던 탐구 활동입니다. 당시 저는...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-PR-10", "question": "지도자에게 가장 필요한 게 무엇이라고 생각하십니까?", "keywords": [{"label": "수평적 소통과 경청", "hint": "일방적인 지시가 아닌 팀원들의 의견을 먼저 수용하고 조율하는 태도 강조"}, {"label": "공동의 목표 제시", "hint": "팀원들이 지치지 않고 한 방향으로 나아갈 수 있도록 명확한 방향성을 설정하는 능력"}, {"label": "책임감과 솔선수범", "hint": "문제가 발생했을 때 책임을 회피하지 않고 가장 먼저 행동으로 모범을 보이는 자세"}], "deductions": ["\"카리스마\", \"지배력\" 등 과거의 권위주의적이고 일방적인 리더십 스타일을 정답인 양 제시하는 경우", "자신이 생각하는 리더의 자질을 보여줄 수 있는 고등학교 시절의 실제 학급/동아리 임원 경험이나 근거 사례가 없는 경우", "리더의 역할만 거창하게 설명하고 정작 자신은 어떤 서포터나 구성원이었는지 균형 있게 보여주지 못하는 경우"], "example": "제가 생각하는 지도자에게 가장 필요한 자질은 팀원들의 목소리를 편견 없이 듣고 하나의 방향으로 모으는 조율 능력입니다. 실제로 고등학교 2학년 당시 [학급/동아리명]의 리더를 맡았을 때도...", "source": "에듀진 인터넷 교육신문"}]}, {"id": "academic", "title": "학업능력", "full_title": "학업능력 관련 질문", "questions": [{"id": "UNI-ACADEMIC-01", "question": "특정 과목(또는 분야)을 공부하는 과정에서 탐구 의심이 생겨, 수업 시간에 배운 내용을 넘어 스스로 심화하여 탐구해 본 경험과 그 과정에서 얻은 성취에 대해 말씀해 주세요.", "keywords": [{"label": "학업적 호기심의 발단", "hint": "수업 내용 중 더 깊이 알아보고 싶었던 특정 개념이나 의문점 제시"}, {"label": "자기주도적 탐구 과정", "hint": "스스로 관련 논문, 전문 서적, 학술 자료를 찾아보며 지식을 확장한 구체적 행동"}, {"label": "지적 성장과 성취", "hint": "해당 탐구를 통해 전공을 바라보는 시야가 넓어지거나 학업 역량이 향상된 결과"}], "deductions": ["인터넷 블로그나 나무위키 검색 등 누구나 쉽게 할 수 있는 일차적인 정보 탐색 수준에 그친 경우", "탐구 과정에서 내가 주도적으로 고민하고 해결한 핵심 내용 없이, 책 제목이나 이론 명칭만 장황하게 나열하는 경우", "\"성적이 올랐다\", \"생기부에 잘 적혔다\"와 같이 외적인 보상에만 초점을 맞추어 지적 호기심의 본질을 흐리는 경우"], "example": "고등학교 2학년 [교과목명] 수업 시간에 [배운 개념명]을 배우면서, 이것이 실제 [지원 분야/실생활]에 어떻게 적용되는지 강한 호기심이 생겼습니다. 학교 교과서의 설명만으로는 아쉬움이 남았기에, 저는 관련 학술 논문과 [전문 서적명]을 찾아보며...", "source": "경기진학정보센터"}, {"id": "UNI-ACADEMIC-02", "question": "본인만의 효율적인 공부 방법이나 학습 노하우는 무엇인가요? 아울러 학업 중 겪었던 슬럼프나 성적이 정체되었던(혹은 하락했던) 시기를 어떻게 극복해 냈는지 구체적인 사례를 들어 설명해 주세요.", "keywords": [{"label": "구조화된 학습 메커니즘", "hint": "단순히 오래 앉아 있는 것이 아닌 백지 복습, 오답 분석 등 나만의 과학적 공부법 제시"}, {"label": "정체 원인의 객관적 분석", "hint": "하락이나 슬럼프의 원인을 환경 탓으로 돌리지 않고 메타인지를 통해 이성적으로 파악"}, {"label": "회복 탄력성과 루틴 형성", "hint": "슬럼프를 마주했을 때 계획을 세분화하거나 고유의 극복 루틴을 만들어 지속적으로 실천한 과정"}], "deductions": ["\"그냥 끈기 있게 열심히 했습니다\"와 같이 구체적인 방법론 없이 추상적인 의지만을 내세우는 경우", "성적 하락의 원인을 시험 문제의 난이도, 건강 관리 실패, 주변 환경 등 외부 요인으로만 돌리는 경우", "슬럼프를 겪은 우울한 상황만 길게 설명하고, 정작 그것을 극복해 낸 주도적인 행동과 깨달음은 짧게 끝내는 경우"], "example": "저만의 효율적인 학습 노하우는 개념을 학습한 뒤 아무것도 보지 않고 구조화하여 손으로 적어보는 '백지 복습법'입니다. 고등학교 2학년 당시 [특정 교과목] 성적이 정체되며 한 차례 학업적 슬럼프를 겪었을 때, 저는 문제를 무작정 더 풀기보다...", "source": "경기진학정보센터"}]}, {"id": "major", "title": "대학·전공", "full_title": "대학 및 전공 관련 질문", "questions": [{"id": "UNI-MAJOR-01", "question": "우리 학과 지원하게 된 솔직한 동기와 함께, 본인이 이 학과에 합격해야 하는 이유를 우리 대학의 인재상과 연결 지어 표현해 주세요.", "keywords": [{"label": "솔직한 계기와 지적 호기심", "hint": "거창한 계기 대신 고교 시절 특정 탐구나 독서 등 전공에 스며든 명확한 발단 제시"}, {"label": "인재상과의 가치관 공유", "hint": "대학이 추구하는 인재상의 가치가 나의 고등학교 행동 양식과 어떻게 맞닿아 있는지 연결"}, {"label": "전공 인프라 활용 의지", "hint": "해당 대학 및 학과만이 가진 고유의 학풍, 교수진, 연구 프로그램 등을 언급하며 열정 증명"}], "deductions": ["\"취업이 잘 될 것 같아서\", \"성적에 맞춰 쓰다 보니\" 등 대학이 아닌 학과의 겉보기 스펙만 보고 지원했음을 드러내는 경우", "홈페이지에 나온 대학 인재상 키워드(예: 창의, 도전)의 단어만 앵무새처럼 나열하고 본인의 실제 사례와 결부하지 못하는 경우", "다른 대학교 해당 학과에도 그대로 적용할 수 있는 보편적이고 진부한 지원동기만 준비하여 진정성이 떨어지는 경우"], "example": "제가 [학과명]에 지원하게 된 솔직한 계기는 고등학교 2학년 당시 [교과/활동명]에서 [특정 전공 주제]를 깊이 파고들며 느낀 지적 호기심이었습니다. 이 학과에 합격해야 하는 이유는 [대학명]이 지향하는 '[인재상 명칭, 예: 도전적 혁신가]'의 가치가 학업의 한계를 깨부수어 온 저의 태도와 닮아있기 때문입니다. 고등학교 시절에도...", "source": "경기진학정보센터"}, {"id": "UNI-MAJOR-02", "question": "우리 대학교에 꼭 와야 하는 이유는 무엇입니까?", "keywords": [{"label": "타 대학과의 차별점", "hint": "다른 대학교의 동일 학과와 비교했을 때 이 대학만이 가진 고유한 강점이나 교육 과정 제시"}, {"label": "학업 인프라 매칭", "hint": "이 대학의 특정 연구소, 커리큘럼, 교수진의 연구 방향이 나의 학업 목표와 부합함을 강조"}, {"label": "고교 탐구의 확장성", "hint": "고등학교 시절 시작한 탐구 활동의 한계를 이 대학교의 인프라를 통해 완성하고 싶다는 열정 표출"}], "deductions": ["\"캠퍼스가 아름다워서\", \"취업률이 높고 인지도가 좋아서\" 등 외적인 조건이나 평판만을 나열하는 경우", "어느 대학교에나 적용 가능한 보편적인 대학 생활의 포부(예: 열심히 공부해서 장학금을 받겠다)만 언급하는 경우", "다른 대학에도 중복 지원했으면서 \"오직 이 대학만 생각했다\"는 식의 거짓되거나 근거 없는 맹목적 충성심을 보이는 경우"], "example": "제가 많은 대학 중 반드시 [대학명]이어야만 하는 이유는, 고등학교 시절 [특정 탐구 활동명]을 진행하며 가졌던 갈증을 이곳의 [특정 커리큘럼/학풍/교수진 연구 분야]를 통해 가장 깊이 있게 해결할 수 있다고 확신했기 때문입니다. 특히...", "source": "교육부 공식 블로그"}, {"id": "UNI-MAJOR-03", "question": "우리 학과가 무엇을 배우는지 알고 있으십니까?", "keywords": [{"label": "학년별 핵심 커리큘럼", "hint": "학과 홈페이지를 통해 파악한 학년별 주요 전공 필수 및 선택 과목 명칭 제시"}, {"label": "학문적 융합과 지향점", "hint": "해당 학과가 궁극적으로 기르고자 하는 전공 소양과 학문적 지향점 인지"}, {"label": "나만의 학업 로드맵", "hint": "고교 시절의 기초 지식을 바탕으로 대학 입학 후 어떤 과목들을 중심으로 확장해 나갈 것인지 연결"}], "deductions": ["학과 명칭만 보고 유추할 수 있는 상식 수준의 뻔한 답변이나 개요 수준의 설명만 늘어놓는 경우", "교과목 이름만 단순 나열할 뿐, 그 과목들이 실제 무엇을 연구하고 배우는 과정인지 세부 내용을 전혀 모르는 경우", "\"대학에 입학한 후에 차근차근 알아보겠습니다\"와 같이 지원 전공에 대한 최소한의 탐색조차 하지 않은 태도를 보이는 경우"], "example": "네, [학과명]에서는 고등학교 시절 배운 기초 학문을 넘어, [학년별 대표 전공 과목명]과 같은 심화 커리큘럼을 통해 전공 역량을 기르는 것으로 알고 있습니다. 특히 제가 고등학교 때 파고들었던 [고교 탐구 주제]를 심화할 수 있는...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-MAJOR-04", "question": "입학 후 학업계획은 무엇입니까?", "keywords": [{"label": "학년별 전공 심화 로드맵", "hint": "학과 커리큘럼을 기반으로 학년별로 깊이 있게 탐구하고 싶은 전공 과목 제시"}, {"label": "학업 보완 및 연계 활동", "hint": "학회, 소모임, 연구실 인턴십 등 학문적 시야를 넓히기 위한 구체적인 활동 계획"}, {"label": "고교 탐구의 연속성", "hint": "고등학교 시절 시작한 전공 관련 호기심을 대학의 인프라를 통해 확장하겠다는 구체적 목표"}], "deductions": ["\"장학금을 받겠다\", \"학점 관리를 잘하겠다\"와 같이 어느 학과에나 적용되는 진부하고 평범한 계획만 늘어놓는 경우", "\"동아리 활동을 열심히 하겠다\", \"배낭여행을 가겠다\" 등 학업이 아닌 대학 생활의 낭만이나 친목 위주로 답변을 채우는 경우", "지원 학과의 실제 교육과정(커리큘럼)에 존재하지 않는 과목이나 연구 분야를 배우겠다고 잘못 말하는 경우"], "example": "입학 후 1, 2학년 때는 고등학교 시절 다진 기초를 바탕으로 [학과 전공 필수 과목명]을 이수하며 전공의 뼈대를 다지겠습니다. 이후 3학년부터는 제가 평소 호기심을 가졌던 [고교 탐구 주제/분야]와 연계된...", "source": "교육부 공식 블로그"}, {"id": "UNI-MAJOR-05", "question": "다른 대학에 합격하면 어디로 진학하실 예정이십니까?", "keywords": [{"label": "지원 대학의 독보적 가치", "hint": "타 대학의 동일 학과와 구별되는 이 대학만의 고유한 학풍이나 교육 인프라 강조"}, {"label": "학업 로드맵과의 최적성", "hint": "내가 고등학교 시절부터 꿈꿔온 탐구 목표를 실현하기에 이곳이 가장 적합한 무대임을 어필"}, {"label": "확고한 입학 진정성", "hint": "중복 합격 여부와 상관없이 망설임 없이 이 대학교를 선택하겠다는 확신 제시"}], "deductions": ["다른 대학에 갈 것이라며 솔직함을 넘어 면접관에게 예의에 어긋나는 태도를 보이는 경우", "\"무조건 이 대학만 썼다\"고 거짓말을 하다가, 뒤이어 타 대학 지원 현황을 묻는 압박 질문에 말문이 막히는 경우", "\"당연히 합격 시 이 대학에 오겠다\"고 말하면서 그에 합당한 구체적인 이유나 명확한 근거를 대지 못하는 경우"], "example": "다른 대학에도 합격하더라도 저의 최종 선택은 망설임 없이 [현재 지원 대학명]입니다. 타 대학교의 동일 학과와 달리 이곳은 제가 고등학교 때부터 깊이 탐구하고 싶었던 [고교 관심 분야]를 [대학의 특화 프로그램/연구 분야]를 통해 가장 완성도 높게 배울 수 있는 곳이기 때문입니다. 따라서...", "source": "교육부 공식 블로그"}, {"id": "UNI-MAJOR-06", "question": "만약 학과 공부를 하다가 자신과 맞지 않다는 생각이 들면 어떻게 대처하시겠습니까?", "keywords": [{"label": "부적응 원인의 객관적 분석", "hint": "일시적인 학업 난이도의 상승 때문인지, 학문적 흥미의 문제인지 메타인지를 통해 냉철하게 파악"}, {"label": "다각적 해결 노력", "hint": "교수님과의 면담, 학과 소모임 활동, 기초 과목 재학습 등 적응을 위한 자기주도적 시도 선행"}, {"label": "전공 융합을 통한 시너지 확장", "hint": "전공의 핵심 뼈대를 유지하되 복수전공이나 부전공을 통해 나만의 새로운 학문적 돌파구 마련"}], "deductions": ["\"바로 전과를 하거나 자퇴를 하겠습니다\"와 같이 위기 상황을 마주했을 때 너무 쉽게 포기하거나 회피하는 태도를 보이는 경우", "\"그럴 리 없습니다\"라며 질문의 가정을 무시하고 무조건 잘할 수 있다는 식의 비현실적이고 절단된 대답을 하는 경우", "학과 공부가 맞지 않는 상황을 교수님이나 대학 시스템 탓으로 돌리며 수동적인 불만을 내비치는 경우"], "example": "만약 전공 공부를 하다가 벽에 부딪힌다면, 먼저 이것이 일시적인 학업 난이도의 문제인지 학문적 방향성의 문제인지 객관적으로 점검하겠습니다. 단순한 지식의 부족이라면 지도 교수님이나 선배들의 조언을 구하고 기초 개념부터 다시 복습할 것이며, 만약...", "source": "교육부 공식 블로그"}, {"id": "UNI-MAJOR-07", "question": "우리 학과에 지원할 때 누군가의 영향을 받은 적이 있습니까?", "keywords": [{"label": "영향의 발단", "hint": "선생님, 부모님, 혹은 특정 인물의 조언이나 행동에서 전공에 관심을 두게 된 계기 언급"}, {"label": "자기주도적 심화", "hint": "타인의 권유에서 시작되었으나 독서나 동아리 활동을 통해 나만의 호기심으로 발전시킨 과정"}, {"label": "확고한 내재적 동기", "hint": "외부의 자극을 넘어 스스로 이 학문이 왜 필요한지 가치관을 정립하고 대학에 지원한 결론"}], "deductions": ["\"부모님이 가라고 하셔서\", \"선생님이 추천해 주셔서\" 등 주체성 없이 등떠밀려 지원했다는 인상을 주는 경우", "영향을 준 인물에 대한 개인적인 사연이나 감정적인 이야기만 장황하게 늘어놓는 경우", "타인의 영향만 언급하고 그 이후 본인이 전공에 다가가기 위해 주도적으로 실천한 고교 활동을 빠뜨리는 경우"], "example": "저는 고등학교 1학년 당시 [교과목 선생님/특정 롤모델]의 [수업 방식/조언/활동]을 보며 처음으로 [학과 관련 분야]에 흥미를 느끼게 되었습니다. 비록 시작은 선생님의 영향이었지만, 이후 저는 그 호기심을 확장하고자 관련 도서를 찾아 읽고 동아리에서...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-MAJOR-08", "question": "학과와 관련지어 성장과정에 대해 말해보세요.", "keywords": [{"label": "전공 흥미의 발단", "hint": "어린 시절부터 고등학교에 이르기까지 지원 학과와 관련된 지적 호기심이 싹튼 계기 제시"}, {"label": "지속적인 탐구의 과정", "hint": "그 호기심을 일회성으로 끝내지 않고 고교 생활 속에서 동아리나 교과 학습을 통해 꾸준히 심화한 노력"}, {"label": "현재의 확고한 비전", "hint": "성장 과정 속 탐구를 바탕으로 대학교에서 해당 학문을 깊이 연구할 준비가 되었음을 연결"}], "deductions": ["학과와 무관한 가계 인물, 부모님의 가치관, 유년 시절의 단순한 추억담을 장황하게 나열하는 경우", "고등학교 시절의 학생부 기록과 단절된 초등학교, 중학교 시절의 막연한 이야기로만 답변을 채우는 경우", "시기별로 있었던 일들을 일기처럼 시간 순서대로 단순 나열할 뿐, 하나의 전공 역량으로 꿰어내지 못하는 경우"], "example": "저의 성장과정은 일상 속 작은 현상에서 질문을 던지고 이를 학문적으로 규명해 나가는 탐구의 연속이었습니다. 중학교 시절 [특정 계기/현상]을 접하며 처음으로 [학과 관련 분야]에 흥미를 느꼈고, 고등학교 입학 후에는 이를 확장하고자...", "source": "에듀진 인터넷 교육신문"}]}, {"id": "career", "title": "진로", "full_title": "진로 관련 질문", "questions": [{"id": "UNI-CAREER-01", "question": "본교 전공 과정을 마친 후 최종적으로 도달하고 싶은 본인의 진로 목표(꿈)는 무엇이며, 그것을 통해 우리 사회나 관련 산업 분야에 어떤 기여를 하고 싶은지 말씀해 주세요.", "keywords": [{"label": "구체적인 전문가 비전", "hint": "막연한 직업명이 아닌, 전공 지식을 활용하여 도달하고 싶은 세부 연구나 실무 영역 제시"}, {"label": "학업 과정의 연속성", "hint": "대학교에서 배울 전공 지식이 나의 최종 꿈을 이루는 데 왜 필수적인 징검다리인지 연결"}, {"label": "사회적·산업적 가치 창출", "hint": "개인의 성공을 넘어 나의 전문성이 공동체의 문제를 해결하거나 관련 산업을 발전시킬 공익적 기여 반영"}], "deductions": ["\"돈을 많이 벌겠다\", \"대기업에 취업하겠다\"와 같이 개인의 사적인 이익이나 명예에만 초점을 맞춘 경우", "지원 학과의 학문적 특성과 전혀 동떨어진 엉뚱한 직업이나 분야를 진로 목표로 제시하는 경우", "단순히 \"사회를 이롭게 하겠다\"처럼 구체적인 방법론이나 실천 계획 없이 교과서적이고 상투적인 구호만 외치는 경우"], "example": "본교의 전공 과정을 마친 후, 저의 최종 목표는 [학과 관련 분야]에서 발생하는 [구체적인 사회적/산업적 문제]를 해결하는 전문 연구원이 되는 것입니다. 대학 생활 동안 쌓을 깊이 있는 학업을 바탕으로, 향후 산업계의...", "source": "경기진학정보센터"}, {"id": "UNI-CAREER-02", "question": "본인이 희망하는 진로를 성공적으로 수행하기 위해, 대학 졸업 이후(예: 대학원 진학, 해외 유학, 특정 기업 및 연구소 입사 등) 구체적으로 어떤 장기적인 커리어 로드맵을 구상하고 있는지 말씀해 주세요.", "keywords": [{"label": "연속성 있는 학업 확장", "hint": "학부 졸업에 안주하지 않고 석·박사 진학, 연구소 입사 등 전공 전문성을 심화할 구체적 경로 제시"}, {"label": "세부 연구 및 실무 분야", "hint": "막연한 분야가 아닌 본교에서 축적한 지식을 바탕으로 현장에서 해결하고 싶은 핵심 연구/직무 영역 설정"}, {"label": "글로벌 및 다각적 역량 개발", "hint": "해외 유학이나 글로벌 프로젝트 참여 등 변화하는 산업 트렌드에 맞춰 경쟁력을 키워나갈 단계적 계획"}], "deductions": ["\"졸업 후 좋은 기업에 취업하겠습니다\"처럼 대학 이후의 삶에 대해 진지한 고민이나 리서치가 전혀 없어 보이는 경우", "학과에서 배우는 학문적 성격이나 연구 인프라와 동떨어진 현실성 없는 해외 유학이나 거창한 진로만 나열하는 경우", "시기별로 도달할 최종 직급만 말할 뿐, 그 과정에서 어떤 전문 지식과 노하우를 쌓아갈 것인지 구체적 내용이 없는 경우"], "example": "대학 졸업 이후 저의 장기적인 커리어 로드맵은 본교에서 쌓은 기초 학문을 바탕으로, [세부 전공 분야]를 다루는 대학원에 진학해 연구의 깊이를 더하는 것입니다. 특히 학부 과정에서 다진 실무 감각을 연계하여...", "source": "경기진학정보센터"}, {"id": "UNI-CAREER-03", "question": "본인이 목표로 하는 진로 분야나 직업이 가진 현재의 한계점(또는 당면한 사회적 문제)은 무엇이라고 생각하며, 이를 보완하거나 해결하기 위해 본인은 어떤 역할을 하고 싶은지 말씀해 주세요.", "keywords": [{"label": "산업/사회의 실질적 병목", "hint": "트렌드나 뉴스를 통해 파악한 지원 분야의 기술적, 제도적, 혹은 환경적 한계 명시"}, {"label": "비판적 문제 분석", "hint": "단순 현상 나열을 넘어 그 한계가 발생하는 근본적인 원인을 전공 지식과 엮어 논리적으로 도출"}, {"label": "나의 전공적 해결 역할", "hint": "대학 입학 후 배울 학업적 역량을 토대로 현장에서 구체적으로 어떤 대안을 제시할지 연결"}], "deductions": ["지원 분야에 대한 막연한 찬사만 늘어놓으며 현재 직면한 한계점이나 문제 상황을 전혀 인지하지 못하는 경우", "개인이 해결할 수 없는 너무 거대하고 추상적인 담론(예: 기후위기, 인류 평화)만 언급해 실천 가능성이 떨어지는 경우", "문제점만 장황하게 지적하고 정작 본인이 대학과 현장에서 어떤 연구나 행동으로 기여할 것인지 중심 역할을 빠뜨리는 경우"], "example": "제가 목표로 하는 [진로 분야/직업]은 현재 [최신 기술/시장 흐름]의 도입 과정에서 [구체적인 기술적/제도적 한계점]이라는 큰 장벽에 직면해 있습니다. 이러한 문제를 해결하기 위해 저는 본교 입학 후...", "source": "경기진학정보센터"}, {"id": "UNI-CAREER-04", "question": "본인이 목표로 하는 진로와 직업을 성공적으로 수행하기 위해 가장 필수적이라고 생각하는 핵심 자질(또는 역량)은 무엇이며, 이를 갖추기 위해 고교 시절 어떤 노력을 했는지 말씀해 주세요.", "keywords": [{"label": "직무적 핵심 전문성", "hint": "소통이나 성실 같은 보편적 자질보다 지원 전공과 직결된 기술적·학문적 역량 선점"}, {"label": "학교생활 속 역량 구축", "hint": "수업 시간의 심화 탐구, 동아리 실험, 교내 대회 등 고교 활동을 통한 구체적 훈련 과정 증명"}, {"label": "전문성 확장으로의 연결", "hint": "고교 시절 다진 기초 역량을 바탕으로 대학 입학 후 어떤 심화 학습을 이어갈 것인지 연결"}], "deductions": ["\"성실함\", \"밝은 성격\"처럼 어느 직업에나 다 해당하는 일반적이고 일상적인 성품만 강조하는 경우", "자질의 중요성만 이론적으로 길게 설명하고 정작 고등학교 때 본인이 이를 기르기 위해 행동한 구체적 사례가 없는 경우", "고교 시절의 성취(상장, 점수) 결과만 늘어놓을 뿐 그 역량을 쌓아가는 주도적인 학습 과정을 빠뜨리는 경우"], "example": "제가 목표로 하는 [직업/진로명]을 성공적으로 수행하기 위해 가장 필수적인 역량은 [지원 분야 관련 자질, 예: 데이터를 객관적으로 분석하는 통찰력]이라고 생각합니다. 이를 갖추기 위해 고등학교 시절...", "source": "경기진학정보센터"}]}, {"id": "volunteer", "title": "봉사활동", "full_title": "봉사활동 관련 질문", "questions": [{"id": "UNI-VOLUNTEER-01", "question": "고등학생에게 봉사 활동은 어떤 의미인지 설명해주시겠습니까?", "keywords": [{"label": "이타심과 사회적 책임", "hint": "단순 의무 시간 채우기를 넘어 공동체의 문제를 인지하고 상생하는 태도 학습"}, {"label": "관계 속의 인성 성장", "hint": "나와 다른 환경의 사람들과 소통하며 편견을 깨고 배려와 공감 능력을 기른 계기"}, {"label": "전공/가치관의 확장", "hint": "봉사 활동 과정에서 얻은 깨달음이 나의 전공 선택이나 삶의 지향점에 준 영향 연결"}], "deductions": ["\"대학 입시에 필요해서\", \"시간을 채워야 해서\" 등 수동적이고 제도적인 목적만을 솔직하게(?) 드러내는 경우", "\"불쌍한 사람들을 도와주었다\"와 같이 시혜적이고 동정적인 시선으로 대상을 바라보는 미성숙한 태도를 보이는 경우", "봉사 활동의 구체적인 내용이나 횟수 등 정량적인 수치만 자랑할 뿐 그 안에서 느낀 내면의 성찰이 없는 경우"], "example": "고등학생에게 봉사 활동이란 학교라는 울타리를 넘어 공동체의 일원으로서 사회적 책임감과 배려를 체득하는 '실천적 인성 교육'의 장이라고 생각합니다. 실제로 고등학교 시절 [구체적 봉사 활동명] 활동에 참여하면서...", "source": "교육부 공식 블로그"}, {"id": "UNI-VOLUNTEER-02", "question": "고등학교 재학 기간 중 가장 기억에 남는 봉사 활동을 한 가지 소개해 주시고, 그 활동이 본인의 가치관이나 삶을 대하는 태도에 어떤 변화를 주었는지 말씀해 주세요.", "keywords": [{"label": "지속적인 헌신 경험", "hint": "일회성 봉사가 아닌 진정성을 가지고 일정 기간 꾸준히 참여했던 활동 선정"}, {"label": "정성적 교감과 성찰", "hint": "단순한 노동 제공을 넘어 봉사 대상자와 소통하며 나의 내면을 돌아본 계기"}, {"label": "이타적 가치관의 확립", "hint": "활동 후 타인을 배려하고 사회적 약자와 연대하는 삶의 태도로 변화된 결론"}], "deductions": ["\"쓰레기 줍기\", \"급식 배부\" 등 단순 활동을 나열하며 정작 본인의 생각 변화는 전혀 언급하지 않는 경우", "봉사 대상자를 동정이나 시혜의 시선으로 바라보며 나 자신의 우월함을 은연중에 드러내는 경우", "\"대학 입시에 보탬이 되었다\"와 같이 철저히 개인적인 이익과 연결하여 인성 영역의 취지를 흐리는 경우"], "example": "고등학교 재학 기간 중 가장 기억에 남는 봉사 활동은 정기적으로 참여했던 [기관/활동명, 예: 지역 아동센터 학습 멘토링] 활동입니다. 처음에는 단순히 지식을 나누겠다는 마음으로 시작했으나, 아이들과 소통하며...", "source": "경기진학정보센터"}, {"id": "UNI-VOLUNTEER-03", "question": "봉사 활동을 할 때 어려웠던 점이 있었다면 말해보세요.", "keywords": [{"label": "예상치 못한 현장의 한계", "hint": "단순 체력적 한계가 아닌, 대상자와의 소통 부재나 자원 부족 등 실제 발생한 문제 제시"}, {"label": "상대 중심의 해결 노력", "hint": "내 방식대로 문제를 해결하려 하지 않고 상대방의 눈높이에 맞춰 다가가려 노력한 행동"}, {"label": "진정한 소통의 가치 체득", "hint": "어려움을 해결하는 과정에서 이타심과 공감 능력이 한 단계 성장했음을 강조"}], "deductions": ["\"몸이 피곤하고 시간이 부족해서 힘들었습니다\"와 같이 개인적인 불만이나 육체적 힘듦만 나열하는 경우", "봉사 현장의 시스템이나 대상자의 태도를 탓하며 책임을 외부로 돌리는 부정적인 인상을 주는 경우", "어려웠던 상황만 길게 설명하고 이를 해결하기 위해 내가 주도적으로 실천한 행동이나 변화를 빠뜨리는 경우"], "example": "고등학교 시절 [봉사 활동명, 예: 다문화 가정 자녀 학습 멘토링] 봉사를 할 때 가장 어려웠던 점은 [구체적 어려움, 예: 학습 멘토링 대상 학생과의 소통과 라포 형성]이 생각처럼 쉽지 않았다는 점입니다. 처음에는 제 방식대로만 다가가려다 벽에 부딪혔지만, 이후 학생의 눈높이에 맞춰...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-VOLUNTEER-04", "question": "봉사 활동이 형식적으로 보이는데 어떻게 생각하시나요?", "keywords": [{"label": "제도적 한계에 대한 공감", "hint": "봉사 활동이 입시 지표로 활용되면서 발생할 수 있는 형식성에 대해 객관적으로 인정"}, {"label": "개인적 가치 변환", "hint": "비록 시작은 의무적이었을지라도 실제 현장에서 행동하며 진정성 있는 배움으로 전환된 계기 제시"}, {"label": "실질적인 행동의 결과", "hint": "고교 시절 참여한 특정 봉사 활동을 통해 얻은 정성적인 내면의 변화와 성찰 증명"}], "deductions": ["\"저는 절대로 형식적으로 하지 않았습니다\"라며 면접관의 날카로운 지적에 감정적으로 방어하거나 불쾌해하는 경우", "제도의 문제점만 장황하게 비판할 뿐 정작 본인의 봉사 활동에 담긴 의미나 깨달음을 설명하지 못하는 경우", "\"시간 채우기용이었던 것은 맞습니다\"라며 지나치게 무책임하거나 가벼운 태도로 고교 활동을 치부하는 경우"], "example": "입시 요건이나 의무 시간 충족을 위해 봉사 활동이 일부 형식적으로 비칠 수 있다는 점에 공감합니다. 하지만 저 역시 처음에는 주어진 시간을 채우기 위해 시작했으나, [실제 참여한 봉사명] 현장에서 [대상자/문제 상황]을 직접 마주하며 점차...", "source": "에듀진 인터넷 교육신문"}]}, {"id": "school", "title": "학교생활", "full_title": "학교생활 관련 질문", "questions": [{"id": "UNI-SCHOOL-01", "question": "학교 다니면서 가장 기억에 남는 일이 무엇이며 그 이유는 무엇입니까?", "keywords": [{"label": "공동체의 성취", "hint": "개인적인 성과보다 학급, 동아리 등 동료들과 함께 하나의 목표를 향해 몰입했던 일화 선택"}, {"label": "위기와 조율의 과정", "hint": "순탄했던 기억이 아니라 진행 과정에서 겪은 갈등이나 문제를 주도적으로 조율한 경험 강조"}, {"label": "내면의 성장과 깨달음", "hint": "그 경험이 대학 입학 후 단체 생활이나 학업을 대하는 태도에 어떤 긍정적 변화를 주었는지 연결"}], "deductions": ["\"수능 시험 끝난 날\", \"친구들과 놀러 간 일\" 등 대학 학업 및 인성 평가와 거리가 먼 지극히 사적인 일상만 늘어놓는 경우", "축제나 체육대회 등의 결과(우승, 성공)만 화려하게 자랑할 뿐 그 과정에서 내가 맡은 역할과 배운 점을 빠뜨리는 경우", "단순히 \"즐거웠다\", \"잊지 못할 추억이다\"와 같이 1차적인 감상에 머물러 깊이 있는 성찰을 보여주지 못하는 경우"], "example": "고등학교 재학 중 가장 기억에 남는 일은 2학년 당시 동아리 부원들과 함께 [프로젝트/행사명]을 기획하고 운영했던 경험입니다. 준비 과정에서 팀원 간의 의견 대립으로 난관에 부딪히기도 했지만, 서로의 입장을 경청하며...", "source": "국제대학교 입학정보"}, {"id": "UNI-SCHOOL-02", "question": "조별 과제나 동아리 활동 중 팀원들 사이에 의견 대립이 크게 발생했을 때, 본인이 중간에서 이를 중재하거나 소통을 원활하게 만들기 위해 노력했던 경험에 대해 말씀해 주세요.", "keywords": [{"label": "중립적 경청", "hint": "한쪽 편을 들지 않고 양측 팀원들의 입장과 그렇게 생각한 논리적 근거를 먼저 파악"}, {"label": "공동 목표 리마인드", "hint": "감정 대립으로 흘러가지 않도록 우리가 결성된 원래의 공통 과제나 목표를 다시 상기"}, {"label": "상생의 대안 제시", "hint": "서로의 장점을 합치거나 절충할 수 있는 제3의 합리적 아이디어를 도출해 협력을 이끈 행동"}], "deductions": ["\"제가 말로 잘 설득해서 제 뜻대로 따르게 했습니다\"와 같이 리더의 권위나 일방적 주장으로 갈등을 찍어 누른 경우", "갈등이 일어난 상황만 묘사하는 데 대부분의 시간을 쓰고 정작 소통을 위해 내가 취한 구체적인 행동은 빠뜨리는 경우", "\"선생님께 말씀드려 조를 바꿨습니다\"처럼 공동체의 문제를 스스로 해결하지 못하고 외부 권위에 의존해 회피하는 경우"], "example": "고등학교 2학년 [조별 과제/동아리 활동명] 당시, [대립된 주제/방향성]을 두고 팀원들 사이에 큰 의견 대립이 발생했습니다. 갈등이 깊어지자 저는 어느 한쪽의 의견에 치우치지 않고 양측의 이야기를 먼저 경청한 뒤, 우리 팀의 공동 목표인...", "source": "경기진학정보센터"}, {"id": "UNI-SCHOOL-03", "question": "고등학교 시절 아쉬웠거나 후회되는 것이 있으십니까?", "keywords": [{"label": "솔직한 한계 인정", "hint": "완벽해 보이려는 태도 대신 고교 시절 스스로 부족하다고 느꼈던 점을 진솔하게 고백"}, {"label": "성찰과 원인 분석", "hint": "단순한 후회에 그치지 않고 왜 그런 아쉬움이 남았는지 내면의 원인을 객관적으로 짚어봄"}, {"label": "미래의 행동적 변화", "hint": "그 아쉬움을 바탕으로 대학 입학 후에는 어떻게 보완하고 도전할 것인지 발전 방향과 연결"}], "deductions": ["\"아쉬운 점이 전혀 없습니다\"와 같이 지나치게 방어적이거나 자기 성찰 능력이 부족해 보이는 태도로 일관하는 경우", "\"내신 성적이 낮았던 것이 후회됩니다\"처럼 단순 지표에 대한 미련만 표현하여 학업적 깨달음을 주지 못하는 경우", "\"코로나 때문에 아무것도 못 했습니다\" 등 아쉬움의 원인을 환경이나 타인의 탓으로만 돌려 책임감이 결여되어 보이는 경우"], "example": "고등학교 시절 가장 아쉬움이 남는 부분은 전공 관련 지식을 확장할 수 있는 [도전 과제, 예: 교내 학술 동아리나 발표 대회]에 좀 더 주도적으로 도전하지 못했던 점입니다. 당시에는 실패에 대한 두려움 때문에 망설였으나, 이 과정을 통해...", "source": "에듀진 인터넷 교육신문"}, {"id": "UNI-SCHOOL-04", "question": "교내 활동이나 수행평가 결과물에 대해 선생님이나 친구들로부터 아쉬운 평가나 비판을 받았을 때, 감정적으로 흔들리지 않고 이를 수용하여 스스로를 보완해 나갔던 경험을 말씀해 주세요.", "keywords": [{"label": "객관적 피드백 수용", "hint": "선생님이나 학우들의 비판을 감정적 공격이 아닌 결과물 개선을 위한 조언으로 인정"}, {"label": "원인 분석과 메타인지", "hint": "지적받은 아쉬운 점이 왜 발생했는지 나의 준비 과정이나 논리적 오류를 냉철하게 점검"}, {"label": "행동적 수정과 재도전", "hint": "피드백을 바탕으로 자료를 추가 조사하거나 결과물을 전면 수정하여 한 단계 발전시킨 실천"}], "deductions": ["\"제 생각이 맞았지만 갈등을 피하려 그냥 따랐습니다\"처럼 겉으로만 수용하는 척하며 주체성 없는 태도를 보이는 경우", "비판을 한 선생님이나 친구들의 기준이 까다로웠다며 책임을 타인에게 돌리고 억울함을 호소하는 경우", "감정적으로 상처를 받았던 상황만 길게 설명하고, 정작 결과물을 어떻게 보완하고 성장했는지 구체적 과정이 없는 경우"], "example": "고등학교 2학년 [교과목명] 수행평가 발표 당시, [선생님 또는 친구들]로부터 [구체적인 비판 내용, 예: 논리적 근거가 부족하고 주관적이라는 아쉬운 평가]를 받은 적이 있습니다. 당시 저는 제 노력에 대한 실망감에 빠지기보다 지적받은 부분을 객관적으로 검토하여...", "source": "경기진학정보센터"}, {"id": "UNI-SCHOOL-05", "question": "학교생활에 충실했다고 생각하십니까?", "keywords": [{"label": "주도적인 학업 몰입", "hint": "단순 출석률이나 성적을 넘어 교과 수업과 수행평가에 스스로 호기심을 갖고 깊이 있게 참여한 태도"}, {"label": "다양한 교내 활동 참여", "hint": "동아리, 학생회, 창의적 체험활동 등 학교가 제공하는 다양한 프로그램에 주체적으로 기여한 경험"}, {"label": "내면적 가치와 성장", "hint": "고교 3년간의 활동을 통해 공동체의 소중함을 배우고 전공에 대한 확신을 다진 과정 연결"}], "deductions": ["\"개근을 했습니다\", \"성적이 좋았습니다\" 등 정량적인 지표만 당연하다는 듯 짧게 나열하고 끝내는 경우", "\"내신 준비에만 집중하느라 다른 활동은 신경 쓰지 못했습니다\"처럼 학업 외의 고교 생활을 소홀히 했음을 드러내는 경우", "\"열심히 했다\"는 주장은 거창하지만 이를 뒷받침할 만한 본인만의 구체적인 실천 사례나 일화가 없는 경우"], "example": "네, 저는 고등학교 3년간 주어진 교과 수업과 교내 활동에 주도적으로 참여하며 학교생활에 매우 충실했다고 자부합니다. 단순히 좋은 성적을 얻는 것에 그치지 않고, 매 수업 시간마다 적극적으로 질문을 던지며...", "source": "에듀진 인터넷 교육신문"}]}, {"id": "values", "title": "가치관·소양", "full_title": "가치관,도덕성 및 소양 질문", "questions": [{"id": "UNI-VALUES-01", "question": "본인이 생각하기에 현대 사회의 지식인이나 전문가가 갖추어야 할 가장 중요한 도덕적 가치(또는 사회적 책임)는 무엇이며, 이를 실천하기 위해 고교 생활 속에서 노력했던 사례가 있다면 말씀해주세요.", "keywords": [{"label": "지식의 사회적 환원", "hint": "전문적인 지식이 개인의 이익이 아닌 공동체의 문제를 해결하는 데 쓰여야 함을 강조"}, {"label": "학문적 정직성과 윤리", "hint": "데이터를 왜곡하지 않고 객관적인 진실만을 추구하는 지식인의 태도 제시"}, {"label": "고교 실천과 포용력", "hint": "멘토링이나 지식 나눔 등 고등학교 수준에서 실천한 이타적 행동 연계"}], "deductions": ["\"착하게 살아야 합니다\"와 같이 전문가의 역할과 무관한 지극히 도덕 교과서적인 원론만 늘어놓는 경우", "지식인의 거창한 책임감만 이론적으로 설명하고 정작 고등학교 시절 본인의 구체적인 행동 근거가 없는 경우", "내가 가진 지식을 은연중에 과시하며 타인보다 우월하다는 독선적인 뉘앙스를 풍기는 경우"], "example": "제가 생각하는 현대 사회의 전문가는 자신이 축적한 지식을 사회적 약자의 문제를 해결하는 데 활용하는 '지식의 공유와 환원'이라는 가치를 지녀야 합니다. 실제로 고등학교 시절 [동아리/교내 활동명] 활동을 진행할 때도...", "source": "경기진학정보센터"}, {"id": "UNI-VALUES-02", "question": "장애인에 대한 사회적인 인식에 대하여 본인의 평소 생각을 말해주세요.", "keywords": [{"label": "시혜적 시선의 탈피", "hint": "장애인을 동정이나 도움의 대상으로만 바라보는 시선에서 벗어나 동등한 사회 구성원으로 인정"}, {"label": "사회적 인프라와 권리", "hint": "단순한 배려를 넘어 이동권, 교육권 등 당연한 권리를 보장하는 제도적 환경의 필요성 강조"}, {"label": "고교 인식 개선 활동", "hint": "특수 학급 학우와의 교류, 관련 독서나 캠페인 등 고교 생활 속에서 편견을 깨기 위해 실천한 경험"}], "deductions": ["\"불쌍한 장애인들을 무조건 도와줘야 합니다\"와 같이 시혜적이고 동정적인 시선에 갇힌 미성숙한 답변을 하는 경우", "추상적인 가치(예: 인류 평화, 평등)만 거창하게 나열할 뿐 정작 본인이 일상이나 학교생활에서 실천한 태도 변화가 없는 경우", "우리 사회의 비장애인 중심적 제도를 무비판적으로 수용하거나 편견이 섞인 일차적인 생각을 드러내는 경우"], "example": "저는 장애인에 대한 우리 사회의 인식이 단순한 동정이나 시혜적 배려를 넘어, 동등한 사회 구성원으로서의 권리를 온전히 보장하는 '보편적 수용'으로 나아가야 한다고 생각합니다. 실제로 고등학교 시절 [특수 학급 학우와의 협업/관련 독서 활동명]을 통해...", "source": "경기진학정보센터"}, {"id": "UNI-VALUES-03", "question": "학교에서 나눔과 배려를 실천한 활동이 있으십니까?", "keywords": [{"label": "자발적 나눔의 실천", "hint": "의무적인 활동이 아닌 학급이나 동아리에서 내가 스스로 찾아 행동한 작은 배려 선택"}, {"label": "상대방 중심의 소통", "hint": "내 기준이 아니라 도움이 필요한 친구나 조직의 상황을 깊이 공감하고 맞춰간 과정"}, {"label": "공동체의 긍정적 변화", "hint": "나의 행동을 통해 주변 학우들의 태도가 바뀌거나 팀의 분위기가 밝아진 결과 연결"}], "deductions": ["\"멘토링을 해서 친구 성적을 올려주었다\"처럼 나의 우월함을 은연중에 드러내며 생색을 내는 태도를 보이는 경우", "\"돈을 기부했다\", \"대신 청소를 다 해주었다\"와 같이 단순 일방적인 시혜성 행동만 나열하고 진정한 교감을 빠뜨리는 경우", "\"선생님이 시켜서 어쩔 수 없이 도왔다\" 등 주체성 없이 등떠밀려 참여한 인상을 면접관에게 주는 경우"], "example": "네, 저는 고등학교 재학 시절 학급 내에서 소외되거나 학업에 어려움을 겪는 친구들을 위해 지식과 정서적 나눔을 실천해 왔습니다. 2학년 당시 [학급 활동/또래 멘토링 등]에 참여하여 단순히 공부를 가르쳐주기보다 친구의 눈높이에서...", "source": "경기진학정보센터"}, {"id": "UNI-VALUES-04", "question": "스트레스와 분노 감정이 발생할 때 자신만의 해결 방법은 무엇인가요?", "keywords": [{"label": "감정의 객관적 분리", "hint": "분노나 스트레스에 함몰되지 않고 일시적인 자극과 나 자신을 빠르게 격리하는 메커니즘"}, {"label": "생산적인 에너지 발산", "hint": "감정을 억누르기보다 운동, 글쓰기 등 주변에 피해를 주지 않는 건강한 해소 루틴 제시"}, {"label": "원인 분석을 통한 성장", "hint": "감정이 진정된 후 상황을 차분히 복기하여 향후 문제 해결이나 대인관계의 피드백으로 활용"}], "deductions": ["\"참을성이 많아서 화가 전혀 나지 않습니다\"처럼 인간으로서 비현실적이거나 감정을 무조건 억압하는 방어적 답변을 하는 경우", "\"친구에게 하소연을 하거나 매운 음식을 먹습니다\"와 같이 일시적인 도피에 그쳐 감정 통제력이 부족해 보이는 경우", "분노가 치밀었던 과거의 억울한 상황이나 타인의 잘못을 면접장에서 장황하게 늘어놓는 경우"], "example": "저는 예기치 못한 스트레스나 분노 감정이 발생하면 우선 심호흡을 하며 상황과 감정을 객관적으로 분리하려고 노력합니다. 감정이 이성을 지배하지 않도록 1절 격리한 뒤, 퇴근 후나 주말에 [가벼운 러닝/운동/글쓰기 등]을 통해...", "source": "경기진학정보센터"}, {"id": "UNI-VALUES-05", "question": "자신의 행복관은 무엇이며 여가시간을 어떻게 활용하나요?", "keywords": [{"label": "소소한 성취의 발견", "hint": "거창한 목표 달성이 아닌 일상 속 배움과 작은 성장 과정에서 느끼는 정신적 충족감 제시"}, {"label": "생산적인 에너지 재충전", "hint": "여가시간을 단순한 시간 때우기가 아닌 신체적·정신적 회복을 돕는 고유한 루틴으로 활용"}, {"label": "학업 몰입과의 선순환", "hint": "건강하게 충전된 에너지를 바탕으로 일상과 대학 학업에 다시 고도의 몰입을 발휘하는 구조"}], "deductions": ["\"하루 종일 잠을 자거나 스마트폰 게임을 합니다\"와 같이 무기력하거나 시간 관리 능력이 부족해 보이는 답변을 하는 경우", "행복의 기준을 오직 성적 상승, 물질적인 부, 타인보다 우월해지는 것 등 외적인 조건에만 맞추는 경우", "행복에 관한 철학적인 이론만 거창하게 설명하고 정작 본인이 일상에서 여가를 다루는 구체적인 행동 실천이 없는 경우"], "example": "제가 생각하는 행복은 매일 작은 목표를 설정하고 이를 달성하며 스스로 성장하고 있음을 느끼는 '과정 속의 성취'입니다. 이러한 행복관을 바탕으로 저는 주어지는 여가시간에 가만히 쉬기보다 [가벼운 운동/독서/전시회 관람 등]을 통해...", "source": "경기진학정보센터"}, {"id": "UNI-VALUES-06", "question": "현대 사회는 물질적 풍요나 눈에 보이는 성과를 중요하게 여기는 경향이 있습니다. 본인이 삶을 살아가는 데 있어 물질적 가치보다 더 중요하게 여기는 정신적 가치는 무엇이며, 왜 그렇게 생각하는지 말씀해 주세요.", "keywords": [{"label": "정신적 핵심 가치 설정", "hint": "성장, 연대, 정직, 책임을 비롯한 나만의 확고한 가치 정립"}, {"label": "비판적 사회 분석", "hint": "물질주의가 가져오는 공허함과 공동체 붕괴 등 현대 사회의 한계점 인지"}, {"label": "고교 활동의 내면화", "hint": "동아리, 봉사, 교과 탐구 과정에서 정성적 성취감과 배움을 얻었던 경험 연계"}], "deductions": ["\"돈은 전혀 필요 없습니다\"와 같이 지나치게 극단적이거나 현실성과 진정성이 떨어지는 위선적 답변을 하는 경우", "물질보다 정신이 중요하다는 인문학적 당위성만 거창하게 열거할 뿐 정작 본인의 삶에서 실천한 구체적인 지향점이 없는 경우", "다른 사람들의 물질적 추구를 속물적이라며 함부로 비하하거나 깎아내리는 독선적인 어조를 사용하는 경우"], "example": "제가 삶에서 물질적 풍요보다 더 소중하게 여기는 정신적 가치는 주변 학우들과 함께 지식을 나누고 성장하는 '공동체적 연대'입니다. 눈에 보이는 성과는 일시적이지만, 고등학교 시절 [동아리/교내 활동명] 활동을 하며 팀원들과 고난을 극복하고 다진...", "source": "경기진학정보센터"}, {"id": "UNI-VALUES-07", "question": "아무도 없는 강의실에서 지갑을 습득했을경우 어떻게 하시겠습니까?", "keywords": [{"label": "즉각적인 공적 절차 이행", "hint": "지갑의 내용물에 손대지 않고 학과 사무실, 유실물 센터 등 공식 기관에 즉시 접수"}, {"label": "역지사지의 태도", "hint": "물건을 분실하고 당황해하고 있을 주인의 입장을 먼저 배려하는 마인드"}, {"label": "정직성과 윤리적 책임", "hint": "아무도 보지 않는 상황에서도 흔들리지 않는 개인의 도덕적 신념 증명"}], "deductions": ["지갑 안에 무엇이 들었는지 확인해 보겠다며 유실물 소유권자의 사생활이나 자산을 침해하는 행동을 말하는 경우", "\"주인을 직접 찾아주겠다\"며 SNS에 올리는 등 사적인 방식으로 대처하다가 오히려 2차 분실이나 오해의 여지를 남기는 경우", "상황을 대수롭지 않게 여기며 \"나중에 시간 날 때 가져다주겠다\"고 미루는 등 책임감이 부족한 태도를 보이는 경우"], "example": "아무도 없는 강의실에서 지갑을 습득한다면, 분실자의 불안한 마음을 고려해 내용물에 전혀 손대지 않고 즉시 학과 사무실이나 대학 유실물 센터로 가져가 분실물 접수를 하겠습니다. 아무도 보지 않는 상황일지라도...", "source": "국제대학교 입학정보"}]}, {"id": "free", "title": "자유 질문", "full_title": "자유 질문", "questions": [{"id": "UNI-FREE-01", "question": "고등학교 때 한 특별한 활동이 있으십니까?", "keywords": [{"label": "주도적 탐구 기획", "hint": "학교에서 단순히 짜인 일정이 아닌, 본인이 스스로 기획하거나 깊이 파고든 주체적 활동 선정"}, {"label": "차별화된 과정과 열정", "hint": "실험 설계, 소논문 작성, 학술 발표 등 일반 교과 수준을 뛰어넘은 지적 도전 과정 증명"}, {"label": "전공 수학 역량의 증명", "hint": "그 특별한 경험이 지원 학과에서 학업을 수행하는 데 어떤 튼튼한 밑거름이 되었는지 연결"}], "deductions": ["특별함의 기준을 축제 댄스팀, 체육대회 우승 등 대학의 학업적 수학 능력과 무관한 엔터테인먼트 활동으로만 채우는 경우", "\"소논문을 썼다\", \"대회에서 상을 받았다\"와 같이 결과만 화려하게 포장하고 정작 본인이 담당한 핵심 역할은 모호한 경우", "다른 대다수의 학생도 참여하는 일상적인 수행평가나 기본 동아리 활동을 대단히 특별한 것처럼 부풀려 말하는 경우"], "example": "제가 고등학교 시절 참여한 가장 특별한 활동은 전공에 대한 학업적 갈증을 해소하고자 자발적으로 기획했던 [동아리 심화 프로젝트/학술 활동명]입니다. 당시 교과서에서 뼈대만 배웠던 [특정 전공 개념]을 실증해 보고 싶어 동료들과 직접...", "source": "교육부 공식 블로그"}, {"id": "UNI-FREE-02", "question": "학교에서 학업 말고 다른 점에서 목표를 정하고 성취한 경험이 있습니까?", "keywords": [{"label": "주도적 목표 설정", "hint": "체육대회, 축제 기획, 동아리 박람회 등 공동체의 화합이나 변화를 위해 스스로 설정한 정성적 목표"}, {"label": "위기 극복을 위한 행동", "hint": "목표 달성 과정에서 직면한 자원 부족, 팀원 이탈 등의 문제를 극복하기 위해 내가 솔선수범한 과정"}, {"label": "조직의 성장과 배움", "hint": "성취를 통해 팀 전체가 얻은 결과물과, 이를 통해 체득한 리더십 및 협업의 가치 연결"}], "deductions": ["\"게임 티어를 올렸다\", \"다이어트를 성공했다\" 등 대학 공동체 생활이나 인성 평가에 활용하기 어려운 지극히 개인적인 취미 위주의 성취를 대는 경우", "목표를 이루기 위해 편법을 쓰거나 무리하게 추진하여 과정의 공정성과 도덕성에 흠집이 난 경험을 말하는 경우", "단순한 행사의 결과(예: 축제 성공)만 자랑하고, 그 과정에서 일어난 나만의 주도적 역할이나 내면의 성장을 빠뜨리는 경우"], "example": "저는 고등학교 2학년 당시 [동아리 축제 부스 운영/학급 자치 행사]를 기획하며, 구성원 모두가 낙오 없이 참여하는 문화를 만들겠다는 목표를 세워 성취한 경험이 있습니다. 준비 과정에서 참여율이 저조한 난관이 있었으나, 저는 팀원들의 의견을 개별적으로 경청하며...", "source": "교육부 공식 블로그"}, {"id": "UNI-FREE-03", "question": "마지막으로 하고 싶은 말은 무엇입니까?", "keywords": [{"label": "학과에 대한 확고한 열정", "hint": "면접 과정에서 느낀 대학의 강점과 전공에 대한 나의 확고한 진학 의지 재확인"}, {"label": "나만의 핵심 강점 요약", "hint": "앞서 답변했던 내용 중 나의 가장 차별화된 학업 잠재력이나 가치관을 한 문장으로 압축"}, {"label": "입학 후 성장의 다짐", "hint": "단순히 합격시켜달라는 애원 대신, 본교에 입학하여 어떻게 학과를 빛낼 인재로 성장할지 포부 제시"}], "deductions": ["\"준비한 것은 많았는데 긴장해서 다 못 보여드려 아쉽습니다\"라며 면접의 마지막 순간까지 변명이나 소극적인 태도로 끝내는 경우", "\"꼭 뽑아주십시오\", \"합격만 시켜주시면 뼈를 묻겠습니다\"와 같이 근거 없는 맹목적 구걸이나 감정에 호소하는 경우", "이미 앞에서 충분히 설명했던 고등학교 시절 활동이나 생기부 내용을 처음부터 끝까지 장황하게 다시 반복하는 경우"], "example": "오늘 면접을 치르며 [대학명] [학과명]에서 학문의 깊이를 더하고 싶다는 열정이 더욱 확고해졌습니다. 고등학교 3년간 다져온 [나만의 핵심 학업 강점]을 바탕으로, 입학 후 누구보다 주도적으로 연구하고 성장하여 학과를 빛내는...", "source": "교육부 공식 블로그"}, {"id": "UNI-FREE-04", "question": "면접관에게 하고 싶은 말이 있으십니까?", "keywords": [{"label": "발전적인 전공 역질문", "hint": "대학 홈페이지나 학과 커리큘럼을 사전 조사하여 입학 전 준비하면 좋을 학업적 요소 질문"}, {"label": "학습에 대한 적극성", "hint": "단순 질문에 그치지 않고 대학 입학 직후 전공 수업을 빠르게 따라가고자 하는 학업 의지 피력"}, {"label": "진정성 있는 소통", "hint": "면접관의 전문성을 존중하며 학과에 대한 진지한 관심과 애정을 간접적으로 증명"}], "deductions": ["\"합격 기준이 무엇인가요?\", \"제가 오늘 합격할 수 있을까요?\"와 같이 면접의 공정성을 해치거나 평가 결과를 다그치는 경우", "\"학교 식당은 맛있나요?\", \"축제는 언제 하나요?\" 등 학업이나 전공과 무관한 지극히 사적인 흥미 위주의 질문을 던지는 경우", "질문을 유도했음에도 \"아니요, 없습니다\"라며 기회를 무성의하게 넘겨 학과에 대한 열의가 부족해 보이는 경우"], "example": "교수님들의 연구 분야와 본교 [학과명]의 커리큘럼을 조사하면서 학업적 기대감이 매우 커졌습니다. 혹시 입학 전 공백기 동안 제가 고등학교 수준에서 미리 깊이 있게 학습하거나 준비해 오면 학과 공부에 도움이 될 만한 핵심 소양이나 도서가 있다면 한 말씀 청해도 되겠습니까?", "source": "교육부 공식 블로그"}]}]}};</script>
+<script>
+(function () {
+"use strict";
+
+/* =====================================================================
+   설정
+   ===================================================================== */
+const MP_VER = "0.10.21";
+const MP_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MP_VER;
+const FACE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const POSE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+const CALIBRATION_FRAMES = 60;
+const HEAD_LIMIT = { yaw: 15, pitch: 15, roll: 15 };
+const EYE_LEFT = 0.40, EYE_RIGHT = 0.60;
+const SHOULDER_LIMIT = 10;
+
+/* 감점 기준 (면접 종류와 별개로 고르는 엄격도). penalty=1회 감점, grace=지속 시간(초) 후 감점,
+   repeat=계속되면 몇 초마다, max=항목별 최대 감점 */
+const PROFILES = {
+  default: { name: "기본", rules: {
+    head: { label: "고개 회전/기울기", penalty: 2, grace: 1.0, repeat: 3, max: 25 },
+    eye:  { label: "시선 이탈",       penalty: 1, grace: 2.0, repeat: 4, max: 15 },
+    body: { label: "자세 변화",       penalty: 2, grace: 1.5, repeat: 4, max: 20 },
+    face: { label: "얼굴 이탈",       penalty: 3, grace: 1.5, repeat: 3, max: 25 } } },
+  strict: { name: "엄격 (압박·임원 면접)", rules: {
+    head: { label: "고개 회전/기울기", penalty: 3, grace: 0.7, repeat: 2, max: 30 },
+    eye:  { label: "시선 이탈",       penalty: 1.5, grace: 1.5, repeat: 3, max: 20 },
+    body: { label: "자세 변화",       penalty: 3, grace: 1.0, repeat: 3, max: 25 },
+    face: { label: "얼굴 이탈",       penalty: 4, grace: 1.0, repeat: 2, max: 30 } } },
+  relaxed: { name: "관대 (연습용)", rules: {
+    head: { label: "고개 회전/기울기", penalty: 1, grace: 2.0, repeat: 5, max: 15 },
+    eye:  { label: "시선 이탈",       penalty: 0.5, grace: 3.0, repeat: 6, max: 10 },
+    body: { label: "자세 변화",       penalty: 1, grace: 2.5, repeat: 6, max: 12 },
+    face: { label: "얼굴 이탈",       penalty: 2, grace: 2.0, repeat: 5, max: 15 } } },
+};
+
+/* 긴장도(추정): 답변하는 동안 각 항목이 비정상이었던 시간 비율의 가중합(0~100). 점수에는 반영하지 않는 참고용 추정입니다. */
+const TENSION = { weights: { eye: 0.4, head: 0.25, body: 0.2, face: 0.15 }, mild: 10, high: 25, minSec: 5 };
+const TENSION_LABEL = { calm: "안정적", mild: "약간 긴장", high: "긴장 큼" };
+const OBS_LABEL = { eye: "시선 이탈", head: "고개 움직임", body: "자세 변화", face: "얼굴 이탈" };
+
+const FILLERS = new Set(["음", "어", "아", "에", "엄", "그", "저", "뭐", "막", "약간", "그니까", "이제"]);
+
+/* =====================================================================
+   감점 계산
+   ===================================================================== */
+const round = (v, n = 1) => Math.round(v * 10 ** n) / 10 ** n;
+
+function tensionFrom(obs) {
+  if (!obs || obs.total < TENSION.minSec) return null;
+  const ratios = {};
+  let index = 0;
+  for (const k of Object.keys(TENSION.weights)) { ratios[k] = Math.min(1, obs[k] / obs.total); index += TENSION.weights[k] * ratios[k] * 100; }
+  index = round(index, 1);
+  const level = index >= TENSION.high ? "high" : index >= TENSION.mild ? "mild" : "calm";
+  return { index, level, label: TENSION_LABEL[level], ratios, observed_sec: round(obs.total, 1) };
+}
+const sumObs = (list) => list.reduce((s, o) => { if (o) for (const k of ["total", "eye", "head", "body", "face"]) s[k] += o[k]; return s; }, { total: 0, eye: 0, head: 0, body: 0, face: 0 });
+const pct = (v) => Math.round(v * 100) + "%";
+
+class ScoreKeeper {
+  constructor(profileKey) {
+    this.profileKey = profileKey;
+    this.rules = PROFILES[profileKey].rules;
+    this.score = 100;
+    this.lastT = null;
+    this.tracks = {};
+    for (const k of Object.keys(this.rules)) this.tracks[k] = { sustained: 0, nextFire: 0, total: 0, events: 0, abnormalSec: 0 };
+  }
+  /* obs: {항목: true(비정상)/false(정상)/null(측정 불가)} → 이번에 발생한 감점 이벤트 */
+  update(t, obs) {
+    let dt = this.lastT === null ? 0 : Math.max(0, t - this.lastT);
+    dt = Math.min(dt, 0.5);
+    this.lastT = t;
+    const fired = [];
+    for (const [name, rule] of Object.entries(this.rules)) {
+      const tr = this.tracks[name];
+      if (obs[name] !== true) { tr.sustained = 0; tr.nextFire = 0; continue; }
+      if (tr.sustained === 0) tr.nextFire = rule.grace;
+      tr.sustained += dt;
+      tr.abnormalSec += dt;
+      while (tr.sustained >= tr.nextFire) {
+        tr.nextFire += rule.repeat;
+        const amount = Math.min(rule.penalty, rule.max - tr.total, this.score);
+        if (amount <= 0) continue;
+        tr.total += amount; tr.events += 1; this.score -= amount;
+        fired.push({ category: name, label: rule.label, penalty: amount, score_after: round(this.score, 2), time_sec: round(t, 2) });
+      }
+    }
+    return fired;
+  }
+  summary() {
+    const by = {};
+    for (const [k, tr] of Object.entries(this.tracks)) {
+      by[k] = { label: this.rules[k].label, penalty: round(tr.total, 2), events: tr.events, abnormal_sec: round(tr.abnormalSec, 2) };
+    }
+    return { profile: this.profileKey, profile_name: PROFILES[this.profileKey].name, final_score: round(this.score, 1), max_score: 100, by_category: by };
+  }
+}
+
+/* =====================================================================
+   DOM
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const el = {};
+["recPill","scoreCard","scoreNum","scoreFill","flash","setup","setupMeta","setSel","profileSel","countSel","shuffleChk","hintChk",
+ "redrawBtn","catChips","setNote","studio","camPanel","video","overlay","camChip","camId","camCenter","camTitle","camDesc","camProg",
+ "camFallback","simBtn","noCamBtn","simPad","camLive","camBtn","camBtnText","updTxt","mPoseV","mPoseS","mSpeechV","mSpeechS","mTenV","mTenS","mPenV","mPenS",
+ "qCard","qCnt","qTag","qText","qDesc","timer","tNow","tMax","answerWrap","speechSt","speechTxt","charCnt","answer","primaryBtn","primaryTxt",
+ "qMsg","prevBtn","nextBtn","endRow","endBtn","micToggleBtn","result","resScore","resSet","resMode","dlJson","dlCsv","restart","catTable","qResults"
+].forEach((id) => { el[id] = $(id); });
+
+const fmtTime = (s) => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/* =====================================================================
+   데이터 (면접 종류별 질문 세트)
+   ===================================================================== */
+async function loadJSON(path) {
+  const inline = window.__INLINE__ && window.__INLINE__[path];
+  if (inline) return inline;
+  const res = await fetch(path, { cache: "no-store" });
+  if (!res.ok) throw new Error(path + " " + res.status);
+  return res.json();
+}
+
+let sets = [];
+let currentSet = null;          // 불러온 질문 세트
+let selectedCats = new Set();
+let questions = [];             // 이번 면접에 쓰는 질문(분류 정보 포함)
+let qIndex = 0;
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function buildQuestions() {
+  if (!currentSet) { questions = []; return; }
+  let pool = [];
+  for (const c of currentSet.categories) {
+    if (!selectedCats.has(c.id)) continue;
+    for (const q of c.questions) pool.push({ ...q, category_id: c.id, category: c.title });
+  }
+  if (el.shuffleChk.checked) pool = shuffle(pool);
+  const n = el.countSel.value === "all" ? pool.length : Math.min(pool.length, parseInt(el.countSel.value, 10));
+  questions = pool.slice(0, n);
+  qIndex = 0;
+  answers = {};
+}
+
+function refreshCountOptions() {
+  const total = currentSet ? currentSet.categories.filter((c) => selectedCats.has(c.id)).reduce((s, c) => s + c.questions.length, 0) : 0;
+  const prev = el.countSel.value || "5";
+  el.countSel.innerHTML = "";
+  [3, 5, 10, 20].filter((n) => n < total).forEach((n) => el.countSel.add(new Option(n + "개", String(n))));
+  el.countSel.add(new Option("전체 (" + total + "개)", "all"));
+  el.countSel.value = [...el.countSel.options].some((o) => o.value === prev) ? prev : (total > 5 ? "5" : "all");
+}
+
+function renderCatChips() {
+  el.catChips.innerHTML = "";
+  if (!currentSet) return;
+  for (const c of currentSet.categories) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = c.title + " " + c.questions.length;
+    b.setAttribute("aria-pressed", String(selectedCats.has(c.id)));
+    b.addEventListener("click", () => {
+      if (phase === "running") return;
+      if (selectedCats.has(c.id)) { if (selectedCats.size > 1) selectedCats.delete(c.id); } else selectedCats.add(c.id);
+      renderCatChips(); refreshCountOptions(); onSettingsChanged();
+    });
+    el.catChips.appendChild(b);
+  }
+}
+
+function updateSetupMeta() {
+  const setTitle = currentSet ? currentSet.title : "";
+  el.setupMeta.textContent = [setTitle, questions.length + "문항", PROFILES[el.profileSel.value].name].filter(Boolean).join(" · ");
+  el.setNote.textContent = currentSet && currentSet.note ? currentSet.note : "";
+  const sec = currentSet ? currentSet.recommended_sec : 60;
+  el.recPill.textContent = "질문당 권장 " + (sec % 60 === 0 ? sec / 60 + "분" : sec + "초");
+  el.tMax.textContent = fmtTime(sec);
+}
+
+function onSettingsChanged() { buildQuestions(); renderQuestion(); updateSetupMeta(); }
+
+async function selectSet(id) {
+  const meta = sets.find((s) => s.id === id);
+  if (!meta || !meta.available) return;
+  currentSet = await loadJSON(meta.file);
+  selectedCats = new Set(currentSet.categories.map((c) => c.id));
+  renderCatChips(); refreshCountOptions(); onSettingsChanged();
+}
+
+/* =====================================================================
+   상태
+   ===================================================================== */
+let phase = "setup";             // setup | running | done
+let keeper = null;
+let scoring = false;             // 점수를 계산하는 면접인지 (카메라 또는 시뮬레이션)
+let answers = {};                // question id → {answer, elapsed, penalties[]}
+let qStartedAt = 0;
+let sessionStart = 0;
+let sessionStartISO = "";
+let penaltyEvents = [];
+let flashUntil = 0;
+
+function getAns(q) { return answers[q.id] || (answers[q.id] = { answer: "", elapsed: 0, penalties: [], obs: { total: 0, eye: 0, head: 0, body: 0, face: 0 } }); }
+function elapsedNow(q) { const a = getAns(q); return a.elapsed + (phase === "running" ? (performance.now() - qStartedAt) / 1000 : 0); }
+
+/* =====================================================================
+   질문 카드 표시
+   ===================================================================== */
+function renderQuestion() {
+  const q = questions[qIndex];
+  el.qCnt.innerHTML = pad2(Math.min(qIndex + 1, questions.length)) + " <span>/ " + pad2(questions.length) + "</span>";
+  if (!q) { el.qTag.textContent = ""; el.qText.textContent = "질문이 없습니다. 분류를 선택해 주세요."; el.qDesc.textContent = ""; return; }
+  el.qTag.textContent = q.category;
+  el.qText.textContent = q.question;
+  if (el.hintChk.checked && q.keywords && q.keywords.length) {
+    el.qDesc.innerHTML = "";
+    const b = document.createElement("b"); b.textContent = "답변 키워드 ";
+    el.qDesc.append(b, q.keywords.map((k) => k.label).join(" · "));
+  } else el.qDesc.textContent = "";
+  el.prevBtn.disabled = qIndex === 0;
+  el.nextBtn.disabled = qIndex >= questions.length - 1;
+  if (phase === "running") {
+    const a = getAns(q);
+    el.answer.value = a.answer;
+    finalText = a.answer ? a.answer.trimEnd() + " " : "";
+    updateSpeechStats();
+    const last = qIndex === questions.length - 1;
+    el.primaryTxt.textContent = last ? "면접 끝내기" : "다음 질문으로";
+  }
+  updateTimer();
+}
+
+function updateTimer() {
+  const q = questions[qIndex];
+  const sec = q ? elapsedNow(q) : 0;
+  el.tNow.textContent = fmtTime(sec);
+  el.timer.classList.toggle("over", sec > (currentSet ? currentSet.recommended_sec : 60));
+}
+setInterval(updateTimer, 250);
+
+/* =====================================================================
+   카메라 / MediaPipe
+   ===================================================================== */
+const cam = { mode: "off", stream: null, face: null, pose: null, ready: false };   // mode: off|starting|calibrating|camera|sim|none|denied
+let calib = null;               // {resolve}
+let headCal = [], headBase = null, shoulderCal = [], shoulderBase = null, angleHist = [];
+let lastVideoTime = -1, lastPoseTick = 0, lastBodyStatus = null;
+const sim = { head: false, eye: false, body: false, face: false };
+let rafId = null;
+let live = { face: null, head: null, eye: null, body: null };
+
+function setCam(mode, info) {
+  cam.mode = mode;
+  const p = el.camPanel;
+  const dataState = mode === "camera" ? "on" : mode;
+  p.dataset.state = dataState;
+  const chips = { off: "CAMERA OFF", starting: "STARTING", calibrating: "CALIBRATING", camera: "CAMERA ON", sim: "SIMULATION", none: "NO CAMERA", denied: "CAMERA OFF" };
+  el.camChip.textContent = chips[mode] || "CAMERA OFF";
+  el.camId.textContent = mode === "sim" ? "SIM / 01" : "CAM / 01";
+  const showVideo = mode === "camera" || mode === "calibrating";
+  el.video.hidden = !showVideo; el.overlay.hidden = !showVideo;
+  const center = el.camCenter;
+  center.hidden = mode === "camera";
+  el.camProg.hidden = mode !== "calibrating";
+  el.camFallback.hidden = mode !== "denied";
+  el.simPad.hidden = mode !== "sim";
+  el.camLive.hidden = mode !== "camera" && mode !== "sim";
+  const T = {
+    off: ["카메라가 꺼져 있어요", "카메라를 켜면 자세 측정을 할 수 있어요."],
+    starting: ["카메라를 준비하는 중…", info || "권한 요청과 모델 로딩에는 몇 초 걸릴 수 있어요."],
+    calibrating: ["정면을 바라봐 주세요", info || "기준 자세를 측정하는 중입니다. 잠시 그대로 계세요."],
+    sim: ["시뮬레이션 모드", "카메라 대신 버튼을 누르고 있는 동안 비정상 상태가 되어 감점됩니다."],
+    none: ["카메라 없이 연습 중", "점수와 자세 분석 없이 질문과 답변만 기록합니다."],
+    denied: ["카메라를 켤 수 없어요", info || "권한이 없거나 이 환경에서 카메라를 쓸 수 없습니다."],
+  }[mode];
+  if (T) { el.camTitle.textContent = T[0]; el.camDesc.textContent = T[1]; }
+  el.camBtnText.textContent = (mode === "camera" || mode === "calibrating" || mode === "sim" || mode === "none") ? "카메라 끄기" : "카메라 켜기";
+  renderMetrics();
+}
+
+async function pickModel(localPath, remoteUrl) {
+  try { const r = await fetch(localPath, { method: "HEAD" }); if (r.ok) return localPath; } catch (e) { /* 무시 */ }
+  return remoteUrl;
+}
+
+async function loadMediaPipe() {
+  if (cam.ready) return;
+  const mod = await import(MP_BASE + "/vision_bundle.mjs");
+  const fileset = await mod.FilesetResolver.forVisionTasks(MP_BASE + "/wasm");
+  const faceModel = await pickModel("./models/face_landmarker.task", FACE_MODEL_URL);
+  const poseModel = await pickModel("./models/pose_landmarker_lite.task", POSE_MODEL_URL);
+  const make = async (delegate) => ({
+    face: await mod.FaceLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: faceModel, delegate },
+      runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true }),
+    pose: await mod.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: poseModel, delegate },
+      runningMode: "VIDEO", numPoses: 1 }),
+  });
+  let m;
+  try { m = await make("GPU"); } catch (e) { m = await make("CPU"); }
+  cam.face = m.face; cam.pose = m.pose; cam.ready = true;
+}
+
+function resetCalibration() {
+  headCal = []; headBase = null; shoulderCal = []; shoulderBase = null; angleHist = [];
+  lastVideoTime = -1; lastBodyStatus = null;
+  live = { face: null, head: null, eye: null, body: null };
+}
+
+/* 카메라를 켜고 기준 자세 측정이 끝나면 true */
+async function enableCamera() {
+  if (cam.mode === "camera") return true;
+  if (cam.mode === "sim" || cam.mode === "none") return true;
+  setCam("starting");
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false });
+  } catch (e) {
+    setCam("denied", "카메라 권한이 없거나 이 환경에서 카메라를 쓸 수 없습니다. (" + (e && e.message ? e.message : e) + ")");
+    return false;
+  }
+  el.video.srcObject = cam.stream;
+  try { await el.video.play(); } catch (e) { /* 자동 재생 제한은 무시 */ }
+  try { await loadMediaPipe(); } catch (e) {
+    stopStream();
+    setCam("denied", "얼굴 인식 모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. (" + (e && e.message ? e.message : e) + ")");
+    return false;
+  }
+  resetCalibration();
+  setCam("calibrating");
+  startLoop();
+  const ok = await new Promise((resolve) => { calib = { resolve }; });
+  calib = null;
+  if (!ok) return false;
+  setCam("camera");
+  return true;
+}
+
+function stopStream() {
+  if (cam.stream) { cam.stream.getTracks().forEach((t) => t.stop()); cam.stream = null; }
+  el.video.srcObject = null;
+}
+
+function disableCamera() {
+  if (calib) calib.resolve(false);
+  stopStream();
+  setCam("off");
+}
+
+function startSim() { resetCalibration(); setCam("sim"); startLoop(); }
+function startNoCam() { setCam("none"); }
+
+/* ---------- 얼굴/자세 계산 ---------- */
+const deg = (r) => (r * 180) / Math.PI;
+const wrap = (a) => ((a + 540) % 360) - 180;
+
+function headAnglesFromMatrix(m) {
+  const sx = Math.hypot(m[0], m[1], m[2]) || 1, sy = Math.hypot(m[4], m[5], m[6]) || 1, sz = Math.hypot(m[8], m[9], m[10]) || 1;
+  const r00 = m[0] / sx, r10 = m[1] / sx, r20 = m[2] / sx, r21 = m[6] / sy, r22 = m[10] / sz;
+  return { pitch: deg(Math.atan2(r21, r22)), yaw: deg(-Math.asin(Math.max(-1, Math.min(1, r20)))), roll: deg(Math.atan2(r10, r00)) };
+}
+function eyeGaze(lm) {
+  const vals = [];
+  for (const [iris, a, b] of [[468, 33, 133], [473, 362, 263]]) {
+    if (!lm[iris] || !lm[a] || !lm[b]) continue;
+    const left = Math.min(lm[a].x, lm[b].x), w = Math.abs(lm[a].x - lm[b].x);
+    if (w > 1e-6) vals.push((lm[iris].x - left) / w);
+  }
+  return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+}
+function shoulderSlope(lm) {
+  const l = lm[11], r = lm[12];
+  if (!l || !r || Math.min(l.visibility == null ? 1 : l.visibility, r.visibility == null ? 1 : r.visibility) < 0.5) return null;
+  return deg(Math.atan2(r.y - l.y, Math.abs(r.x - l.x)));
+}
+
+/* 한 프레임 분석 → 관측값. 반환: {face, head, eye, body} (head/eye/body는 상태 문자열 또는 null) */
+function analyzeFrame() {
+  const v = el.video, ts = performance.now();
+  let faceRes = null, poseRes = null;
+  try { faceRes = cam.face.detectForVideo(v, ts); } catch (e) { /* 프레임 실패는 건너뜀 */ }
+  if (ts - lastPoseTick > 90) {
+    lastPoseTick = ts;
+    try { poseRes = cam.pose.detectForVideo(v, ts + 0.001); } catch (e) { /* 건너뜀 */ }
+  }
+  const cv = el.overlay, ctx = cv.getContext("2d");
+  if (cv.width !== v.videoWidth) { cv.width = v.videoWidth; cv.height = v.videoHeight; }
+  ctx.clearRect(0, 0, cv.width, cv.height);
+
+  const faceFound = !!(faceRes && faceRes.faceLandmarks && faceRes.faceLandmarks.length);
+  let head = null, eye = null;
+  if (faceFound) {
+    const lm = faceRes.faceLandmarks[0];
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    for (let i = 0; i < lm.length; i += 6) ctx.fillRect(lm[i].x * cv.width, lm[i].y * cv.height, 2, 2);
+    const mats = faceRes.facialTransformationMatrixes;
+    if (mats && mats.length) {
+      angleHist.push(headAnglesFromMatrix(mats[0].data)); if (angleHist.length > 5) angleHist.shift();
+      const sm = { pitch: 0, yaw: 0, roll: 0 };
+      for (const h of angleHist) { sm.pitch += h.pitch; sm.yaw += h.yaw; sm.roll += h.roll; }
+      for (const k of Object.keys(sm)) sm[k] /= angleHist.length;
+      if (!headBase) {
+        headCal.push(sm);
+        updateCalibrationUI(headCal.length / CALIBRATION_FRAMES);
+        if (headCal.length >= CALIBRATION_FRAMES) {
+          headBase = { pitch: 0, yaw: 0, roll: 0 };
+          for (const h of headCal) for (const k of Object.keys(headBase)) headBase[k] += h[k] / headCal.length;
+          if (calib) calib.resolve(true);
+        }
+      } else {
+        const d = { pitch: wrap(sm.pitch - headBase.pitch), yaw: wrap(sm.yaw - headBase.yaw), roll: wrap(sm.roll - headBase.roll) };
+        head = Math.abs(d.yaw) > HEAD_LIMIT.yaw ? "turn" : Math.abs(d.pitch) > HEAD_LIMIT.pitch ? "tilt_up_down" : Math.abs(d.roll) > HEAD_LIMIT.roll ? "tilt_side" : "normal";
+      }
+    }
+    const g = eyeGaze(lm);
+    if (g !== null) eye = g < EYE_LEFT ? "left" : g > EYE_RIGHT ? "right" : "center";
+  }
+  if (poseRes && poseRes.landmarks) {
+    const slope = poseRes.landmarks.length ? shoulderSlope(poseRes.landmarks[0]) : null;
+    if (slope === null) lastBodyStatus = null;
+    else if (shoulderBase === null) {
+      shoulderCal.push(slope);
+      if (shoulderCal.length >= CALIBRATION_FRAMES / 3) shoulderBase = shoulderCal.reduce((s, x) => s + x, 0) / shoulderCal.length;
+    } else lastBodyStatus = Math.abs(wrap(slope - shoulderBase)) > SHOULDER_LIMIT ? "changed" : "stable";
+  }
+  return { face: faceFound, head, eye, body: lastBodyStatus };
+}
+
+function updateCalibrationUI(p) {
+  el.camProg.firstElementChild.style.width = Math.min(100, p * 100) + "%";
+}
+
+/* ---------- 프레임 루프 ---------- */
+function startLoop() { if (rafId === null) rafId = requestAnimationFrame(tick); }
+let lastMetricsAt = 0, lastObsAt = 0;
+
+function tick() {
+  rafId = requestAnimationFrame(tick);
+  let obsLive = null;
+  if (cam.mode === "calibrating" || cam.mode === "camera") {
+    const v = el.video;
+    if (v.readyState < 2 || v.currentTime === lastVideoTime) return;
+    lastVideoTime = v.currentTime;
+    obsLive = analyzeFrame();
+  } else if (cam.mode === "sim") {
+    obsLive = { face: !sim.face, head: sim.head ? "turn" : "normal", eye: sim.eye ? "right" : "center", body: sim.body ? "changed" : "stable" };
+  } else { return; }
+  live = obsLive;
+
+  const calibrated = cam.mode === "sim" || !!headBase;
+  if (phase === "running" && scoring && keeper && calibrated) {
+    const t = (performance.now() - sessionStart) / 1000;
+    const obs = {
+      head: live.head === null ? null : live.head !== "normal",
+      eye: live.eye === null ? null : live.eye !== "center",
+      body: live.body === null ? null : live.body === "changed",
+      face: !live.face,
+    };
+    const q = questions[qIndex];
+    const nowObs = performance.now(), odt = Math.min(0.5, (nowObs - lastObsAt) / 1000);
+    lastObsAt = nowObs;
+    if (q && odt > 0) { const ob = getAns(q).obs; ob.total += odt; for (const k of ["eye", "head", "body", "face"]) if (obs[k] === true) ob[k] += odt; }
+    const fired = keeper.update(t, obs);
+    for (const f of fired) {
+      const ev = { ...f, question_id: q ? q.id : null };
+      penaltyEvents.push(ev);
+      if (q) getAns(q).penalties.push(ev);
+      el.flash.textContent = "-" + f.penalty + " " + f.label;
+      flashUntil = performance.now() + 3000;
+    }
+    if (fired.length) renderScore();
+    if (performance.now() > flashUntil) el.flash.textContent = "";
+  }
+  const nowMs = performance.now();
+  if (nowMs - lastMetricsAt > 200) { lastMetricsAt = nowMs; renderMetrics(); }
+}
+
+/* =====================================================================
+   점수/지표 표시
+   ===================================================================== */
+function renderScore() {
+  const on = scoring && keeper;
+  el.scoreCard.classList.toggle("off", !on);
+  const sc = on ? keeper.score : 100;
+  el.scoreNum.textContent = on ? String(Math.round(sc)) : (phase === "running" ? "—" : "100");
+  el.scoreFill.style.width = (on ? sc : 100) + "%";
+  el.scoreFill.style.background = sc >= 80 ? "var(--good)" : sc >= 60 ? "var(--warn)" : "var(--bad)";
+  renderMetrics();
+}
+
+const HEAD_TXT = { normal: "정상", turn: "좌우 회전", tilt_up_down: "상하 기울임", tilt_side: "옆으로 기울임" };
+
+function renderMetrics() {
+  /* 자세 분석 */
+  if (cam.mode === "camera" || cam.mode === "sim") {
+    const bad = (live.face === false) || (live.head && live.head !== "normal") || (live.eye && live.eye !== "center") || live.body === "changed";
+    if (cam.mode === "camera" && !headBase) { el.mPoseV.textContent = "측정 중"; el.mPoseV.className = "v"; el.mPoseS.textContent = "기준 자세를 측정하는 중"; }
+    else {
+      el.mPoseV.textContent = bad ? "변화 감지" : "정상";
+      el.mPoseV.className = "v " + (bad ? "bad" : "good");
+      el.mPoseS.textContent = live.face === false ? "얼굴이 보이지 않아요"
+        : "고개 " + (HEAD_TXT[live.head] || "측정 불가") + " · 시선 " + (live.eye ? (live.eye === "center" ? "중앙" : "벗어남") : "측정 불가") +
+          " · 어깨 " + (live.body ? (live.body === "stable" ? "안정" : "변화") : "측정 불가");
+      el.camLive.className = "cam-live " + (bad ? "bad" : "ok");
+      el.camLive.textContent = bad ? "변화 감지" : "정상";
+    }
+  } else if (cam.mode === "calibrating") { el.mPoseV.textContent = "측정 중"; el.mPoseV.className = "v"; el.mPoseS.textContent = "기준 자세를 측정하는 중"; }
+  else if (cam.mode === "none") { el.mPoseV.textContent = "꺼짐"; el.mPoseV.className = "v"; el.mPoseS.textContent = "카메라 없이 연습 중"; }
+  else { el.mPoseV.textContent = "—"; el.mPoseV.className = "v"; el.mPoseS.textContent = "카메라를 켜면 측정됩니다"; }
+
+  /* 긴장도(추정) */
+  const curQ = questions[qIndex];
+  const ten = scoring && phase === "running" && curQ ? tensionFrom(getAns(curQ).obs) : null;
+  if (ten) {
+    el.mTenV.textContent = ten.label; el.mTenV.className = "v " + (ten.level === "high" ? "bad" : ten.level === "mild" ? "warn" : "good");
+    const top = Object.entries(ten.ratios).filter(([, r]) => r >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, r]) => OBS_LABEL[k] + " " + pct(r));
+    el.mTenS.textContent = (top.join(" · ") || "움직임 변화 거의 없음") + " · 행동 변화로 본 추정";
+  } else {
+    el.mTenV.textContent = "—"; el.mTenV.className = "v";
+    el.mTenS.textContent = scoring && phase === "running" ? "답변 5초 후부터 추정해요" : "시선·고개·자세 변화로 추정";
+  }
+
+  /* 연습 감점 */
+  if (scoring && keeper && phase !== "setup") {
+    const s = keeper.summary(), lost = round(100 - keeper.score, 1);
+    el.mPenV.textContent = lost ? "-" + lost + "점" : "0점"; el.mPenV.className = "v " + (lost ? "bad" : "good");
+    el.mPenS.textContent = Object.values(s.by_category).filter((c) => c.penalty).map((c) => c.label + " -" + c.penalty).join(" · ") || "감점 없음";
+  } else {
+    el.mPenV.textContent = "—"; el.mPenV.className = "v";
+    el.mPenS.textContent = phase === "running" ? "점수 없이 연습 중" : "개선점을 확인하는 연습 지표";
+  }
+  el.updTxt.textContent = phase === "running" ? "● 실시간 업데이트 중" : "● 연습 시작 후 업데이트";
+}
+
+/* 발언 및 답변 내용 분석: 군더더기 말, 반복·상투 표현, 키워드 반영도 점검 */
+const CLICHE_PHRASES = ["성실한 사람", "노력하는 사람", "열심히 하겠습니다", "최선을 다하겠습니다", "인사를 잘합니다", "성격이 밝습니다", "잘 모르겠습니다", "단점이 없습니다", "운이 좋았습니다"];
+
+function evaluateAnswerContent(q, text, sec) {
+  const clean = (text || "").trim();
+  const chars = clean.replace(/\s/g, "").length;
+  const rawTokens = clean.split(/[\s,.!?…"'“”]+/).filter(Boolean);
+  const fillerTokens = rawTokens.filter((t) => FILLERS.has(t));
+  const fillerCount = fillerTokens.length;
+
+  // 연속 동일 단어 반복 감지(예: "저는 저는", "그 그")
+  let repeatCount = 0;
+  for (let i = 1; i < rawTokens.length; i++) {
+    if (rawTokens[i] === rawTokens[i - 1] && rawTokens[i].length >= 1) repeatCount++;
+  }
+
+  // 상투적/불필요 표현 감지
+  const matchedCliches = CLICHE_PHRASES.filter((p) => clean.includes(p));
+
+  // 문항별 키워드(label 및 hint의 핵심 단어) 포함 여부
+  const kwList = (q && Array.isArray(q.keywords)) ? q.keywords : [];
+  const matchedKeywords = [];
+  const missingKeywords = [];
+  for (const kw of kwList) {
+    const terms = String(kw.label || "")
+      .split(/[\s/·,()]+/)
+      .map((w) => w.replace(/[^가-힣A-Za-z0-9]/g, ""))
+      .filter((w) => w.length >= 2);
+    const hit = terms.some((term) => clean.includes(term));
+    if (hit) matchedKeywords.push(kw.label);
+    else missingKeywords.push(kw.label);
+  }
+
+  // 불필요 요소 감점 계산(답변 내용이 있을 때만 평가)
+  let contentPenalty = 0;
+  const reasons = [];
+  if (chars > 0) {
+    const fillerPenalty = Math.min(8, Math.floor(fillerCount / 3) * 1.5);
+    if (fillerPenalty > 0) {
+      contentPenalty += fillerPenalty;
+      reasons.push("군더더기 말 " + fillerCount + "회 (-" + round(fillerPenalty, 1) + "점)");
+    }
+    const repeatPenalty = Math.min(6, repeatCount * 1.5);
+    if (repeatPenalty > 0) {
+      contentPenalty += repeatPenalty;
+      reasons.push("단어 반복 " + repeatCount + "회 (-" + round(repeatPenalty, 1) + "점)");
+    }
+    const clichePenalty = Math.min(6, matchedCliches.length * 2);
+    if (clichePenalty > 0) {
+      contentPenalty += clichePenalty;
+      reasons.push("상투적 표현(" + matchedCliches.join(", ") + ") (-" + round(clichePenalty, 1) + "점)");
+    }
+    if (kwList.length > 0 && missingKeywords.length === kwList.length) {
+      contentPenalty += 3;
+      reasons.push("핵심 키워드 미반영 (-3점)");
+    } else if (kwList.length > 0 && missingKeywords.length >= Math.ceil(kwList.length * 0.67)) {
+      contentPenalty += 1.5;
+      reasons.push("핵심 키워드 일부 누락 (-1.5점)");
+    }
+  }
+
+  contentPenalty = round(Math.min(15, contentPenalty), 1);
+  return {
+    chars,
+    chars_per_min: sec >= 5 ? Math.round((chars / sec) * 60) : null,
+    filler_count: fillerCount,
+    repeat_count: repeatCount,
+    cliches: matchedCliches,
+    matched_keywords: matchedKeywords,
+    missing_keywords: missingKeywords,
+    content_penalty: contentPenalty,
+    penalty_reasons: reasons,
+  };
+}
+
+function speechStats(text, sec, q = questions[qIndex]) {
+  return evaluateAnswerContent(q, text, sec);
+}
+
+function updateSpeechStats() {
+  const q = questions[qIndex];
+  if (!q) return;
+  const text = el.answer.value;
+  const st = evaluateAnswerContent(q, text, elapsedNow(q));
+  el.charCnt.textContent = st.chars ? st.chars + "자" : "";
+  if (!st.chars) {
+    el.mSpeechV.textContent = "—";
+    el.mSpeechS.textContent = phase === "running" ? "답변을 시작해 주세요" : "전사 또는 직접 입력으로 확인";
+    return;
+  }
+  el.mSpeechV.textContent = st.content_penalty > 0 ? "내용 감점 -" + st.content_penalty + "점" : (st.chars_per_min ? "분당 " + st.chars_per_min + "자" : st.chars + "자");
+  el.mSpeechS.textContent = "군더더기 " + st.filler_count + "회 · 반복 " + st.repeat_count + "회" + (st.missing_keywords.length ? " · 미언급: " + st.missing_keywords.slice(0, 2).join(", ") : " · 키워드 양호");
+}
+
+/* =====================================================================
+   음성 받아쓰기 (브라우저 내장, 크롬/엣지 권장)
+   ===================================================================== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, recogWanted = false, finalText = "", restartTimer = null;
+
+function syncMicBtn() {
+  if (!el.micToggleBtn) return;
+  if (!SR) {
+    el.micToggleBtn.hidden = true;
+    return;
+  }
+  el.micToggleBtn.hidden = false;
+  el.micToggleBtn.textContent = recogWanted ? "음성 끄기" : "음성 켜기";
+}
+
+function clearRestartTimer() {
+  if (restartTimer !== null) { clearTimeout(restartTimer); restartTimer = null; }
+}
+
+function bindSpeechHandlers(inst) {
+  inst.onresult = (ev) => {
+    if (recog !== inst) return;
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      const chunk = (r[0] && r[0].transcript ? r[0].transcript : "").trim();
+      if (!chunk) continue;
+      if (r.isFinal) finalText += chunk + " ";
+      else interim += (interim ? " " : "") + chunk;
+    }
+    el.answer.value = (finalText + interim).trimStart();
+    updateSpeechStats();
+  };
+
+  inst.onstart = () => {
+    if (recog !== inst) return;
+    el.speechTxt.textContent = "● 듣는 중 (말씀해 보세요)";
+    el.speechSt.classList.add("live");
+    syncMicBtn();
+  };
+
+  inst.onerror = (e) => {
+    if (recog !== inst) return;
+    const err = e && e.error ? e.error : "unknown";
+    el.speechSt.classList.remove("live");
+    if (err === "not-allowed" || err === "service-not-allowed") {
+      recogWanted = false;
+      syncMicBtn();
+      el.speechTxt.textContent = "마이크 권한이 거부되었어요. 브라우저 주소창에서 마이크를 허용해 주세요.";
+    } else if (err === "audio-capture") {
+      recogWanted = false;
+      syncMicBtn();
+      el.speechTxt.textContent = "마이크 장치를 찾을 수 없어요. 마이크 연결을 확인해 주세요.";
+    } else if (err === "network") {
+      recogWanted = false;
+      syncMicBtn();
+      el.speechTxt.textContent = "음성 인식 네트워크 오류가 발생했어요. 직접 입력하거나 다시 켜 주세요.";
+    } else if (err !== "no-speech" && err !== "aborted") {
+      el.speechTxt.textContent = "음성 인식 오류(" + err + ") — 직접 입력할 수 있어요.";
+    }
+  };
+
+  inst.onend = () => {
+    if (recog === inst) recog = null;
+    el.speechSt.classList.remove("live");
+    if (recogWanted && phase === "running") {
+      clearRestartTimer();
+      restartTimer = setTimeout(() => {
+        restartTimer = null;
+        if (recogWanted && phase === "running" && !recog) {
+          try {
+            const nextInst = new SR();
+            recog = nextInst;
+            nextInst.lang = "ko-KR";
+            nextInst.continuous = true;
+            nextInst.interimResults = true;
+            nextInst.maxAlternatives = 1;
+            bindSpeechHandlers(nextInst);
+            nextInst.start();
+          } catch (e) { /* 무시 */ }
+        }
+      }, 200);
+    } else {
+      syncMicBtn();
+      if (phase === "running" && !el.speechTxt.textContent.includes("권한") && !el.speechTxt.textContent.includes("오류") && !el.speechTxt.textContent.includes("장치")) {
+        el.speechTxt.textContent = "내 답변 (음성 꺼짐)";
+      }
+    }
+  };
+}
+
+function startSpeech() {
+  clearRestartTimer();
+  if (!SR) {
+    el.speechTxt.textContent = "이 브라우저는 음성 인식을 지원하지 않아요. 직접 입력해 주세요.";
+    syncMicBtn();
+    return;
+  }
+  if (window.isSecureContext === false && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+    el.speechTxt.textContent = "HTTPS 또는 localhost 환경에서만 마이크 음성 인식이 동작해요. 직접 입력해 주세요.";
+    syncMicBtn();
+    return;
+  }
+  finalText = el.answer.value ? el.answer.value.trimEnd() + " " : "";
+  if (recog && recogWanted) {
+    // 기존 세션이 살아있다면 멈추고 새로 시작하지 않고 바로 이어서 듣기
+    el.speechTxt.textContent = "● 듣는 중 (말씀해 보세요)";
+    el.speechSt.classList.add("live");
+    syncMicBtn();
+    return;
+  }
+  stopSpeech(true);
+  let inst = null;
+  try {
+    inst = new SR();
+  } catch (e) {
+    el.speechTxt.textContent = "음성 인식을 초기화하지 못했어요. 직접 입력해 주세요.";
+    syncMicBtn();
+    return;
+  }
+  recog = inst;
+  inst.lang = "ko-KR";
+  inst.continuous = true;
+  inst.interimResults = true;
+  inst.maxAlternatives = 1;
+  bindSpeechHandlers(inst);
+
+  recogWanted = true;
+  syncMicBtn();
+  try {
+    inst.start();
+  } catch (e) {
+    recogWanted = false;
+    syncMicBtn();
+    el.speechTxt.textContent = "음성 인식을 시작하지 못했어요. 직접 입력해 주세요.";
+  }
+}
+
+function stopSpeech(keepWanted) {
+  clearRestartTimer();
+  if (!keepWanted) recogWanted = false;
+  const current = recog;
+  recog = null;
+  if (current) {
+    try { current.onend = null; current.onerror = null; current.onresult = null; current.onstart = null; current.stop(); } catch (e) { /* 무시 */ }
+  }
+  el.speechSt.classList.remove("live");
+  syncMicBtn();
+  if (phase === "running" && !keepWanted) el.speechTxt.textContent = "내 답변 (음성 꺼짐)";
+}
+
+el.answer.addEventListener("input", () => { finalText = el.answer.value ? el.answer.value.trimEnd() + " " : ""; updateSpeechStats(); });
+if (el.micToggleBtn) {
+  el.micToggleBtn.addEventListener("click", () => {
+    if (recogWanted) stopSpeech(false);
+    else startSpeech();
+  });
+}
+
+/* =====================================================================
+   면접 진행
+   ===================================================================== */
+function saveCurrent() {
+  const q = questions[qIndex];
+  if (!q) return;
+  const a = getAns(q);
+  a.answer = el.answer.value.trim();
+  a.elapsed = elapsedNow(q);
+  qStartedAt = performance.now();
+}
+
+function goTo(i) {
+  if (i < 0 || i >= questions.length) return;
+  if (phase === "running") { saveCurrent(); }
+  qIndex = i;
+  qStartedAt = performance.now();
+  renderQuestion();
+  if (phase === "running" && recogWanted) startSpeech();
+}
+
+async function beginInterview() {
+  if (!questions.length) { el.qMsg.textContent = "질문이 없어요. 분류를 선택해 주세요."; return; }
+  el.qMsg.textContent = "";
+  if (cam.mode === "starting" || cam.mode === "calibrating") { el.qMsg.textContent = "카메라 보정이 끝나면 시작할 수 있어요."; return; }
+  el.primaryBtn.disabled = true;
+  if (cam.mode === "off" || cam.mode === "denied") {
+    const ok = await enableCamera();
+    if (!ok) { el.primaryBtn.disabled = false; el.qMsg.textContent = "카메라 없이 시작하려면 카메라 화면에서 선택해 주세요."; return; }
+  }
+  el.primaryBtn.disabled = false;
+  phase = "running";
+  scoring = cam.mode === "camera" || cam.mode === "sim";
+  keeper = scoring ? new ScoreKeeper(el.profileSel.value) : null;
+  penaltyEvents = []; answers = {};
+  sessionStart = performance.now(); sessionStartISO = new Date().toISOString(); lastObsAt = performance.now();
+  qStartedAt = performance.now();
+  el.setup.open = false;
+  [el.setSel, el.profileSel, el.countSel, el.shuffleChk, el.redrawBtn].forEach((x) => { x.disabled = true; });
+  el.answerWrap.hidden = false; el.endRow.hidden = false;
+  el.answer.value = ""; finalText = "";
+  renderScore(); renderQuestion(); startSpeech(); el.answer.focus();
+}
+
+function onPrimary() {
+  if (phase === "setup") { beginInterview(); return; }
+  if (phase !== "running") return;
+  if (qIndex >= questions.length - 1) finishInterview(); else goTo(qIndex + 1);
+}
+
+function finishInterview() {
+  if (phase !== "running") return;
+  saveCurrent(); stopSpeech();
+  phase = "done";
+  const summary = keeper ? keeper.summary() : null;
+  const mode = cam.mode;
+  disableCamera();
+  showResult(summary, mode);
+}
+
+/* =====================================================================
+   결과 / 내보내기
+   ===================================================================== */
+let lastExport = null;
+
+function showResult(summary, mode) {
+  const modeLabel = mode === "camera" ? "카메라 측정" : mode === "sim" ? "시뮬레이션 (실제 측정값 아님)" : "카메라 없이 연습 (점수 없음)";
+  let totalContentPenalty = 0;
+  let contentIssueCount = 0;
+  const items = questions.map((q) => {
+    const a = getAns(q);
+    const posePen = a.penalties.reduce((s, p) => s + p.penalty, 0);
+    const st = speechStats(a.answer, a.elapsed, q);
+    const cPen = st.content_penalty || 0;
+    totalContentPenalty += cPen;
+    if (cPen > 0) contentIssueCount += 1;
+    const totalPen = round(posePen + cPen, 2);
+    return { id: q.id, category: q.category, question: q.question, answer: a.answer, elapsed_sec: round(a.elapsed, 1),
+      pose_penalty: round(posePen, 2), content_penalty: round(cPen, 2), penalty_total: totalPen,
+      penalties: a.penalties, speech: st, tension_estimate: summary ? tensionFrom(a.obs) : null, keywords: q.keywords, deductions: q.deductions, example: q.example, source: q.source };
+  });
+  totalContentPenalty = round(Math.min(40, totalContentPenalty), 1);
+  const baseScore = summary ? summary.final_score : 100;
+  const adjustedScore = round(Math.max(0, baseScore - totalContentPenalty), 1);
+  const adjustedSummary = summary ? {
+    ...summary,
+    pose_score: summary.final_score,
+    content_penalty_total: totalContentPenalty,
+    final_score: adjustedScore,
+    events: penaltyEvents,
+  } : {
+    profile: "content_only",
+    profile_name: "답변 내용 기준",
+    pose_score: 100,
+    content_penalty_total: totalContentPenalty,
+    final_score: adjustedScore,
+    max_score: 100,
+    by_category: {},
+    events: penaltyEvents,
+  };
+
+  lastExport = {
+    meta: { app: "모의 면접 스튜디오", set_id: currentSet.id, set_title: currentSet.title, started_at: sessionStartISO, ended_at: new Date().toISOString(),
+            measurement: mode === "camera" ? "camera" : mode === "sim" ? "simulation" : "none", profile: adjustedSummary.profile },
+    score: adjustedSummary,
+    tension_estimate: summary ? { overall: tensionFrom(sumObs(questions.map((q) => getAns(q).obs))),
+      note: "시선·고개·자세·얼굴 이탈 시간 비율로 계산한 추정값입니다. 실제 감정이나 거짓 여부를 판정하지 않으며 점수에 반영되지 않습니다." } : null,
+    questions: items,
+  };
+
+  el.studio.hidden = true; el.setup.hidden = true; el.result.hidden = false;
+  el.resScore.textContent = String(Math.round(adjustedSummary.final_score));
+  el.resSet.textContent = currentSet.title + " · " + items.length + "문항 · 답변 내용 감점 -" + totalContentPenalty + "점";
+  const tOverall = lastExport.tension_estimate ? lastExport.tension_estimate.overall : null;
+  el.resMode.textContent = "측정 방식: " + modeLabel + (tOverall ? " · 전체 긴장도(추정): " + tOverall.label + " (" + tOverall.index + ")" : "");
+
+  el.catTable.innerHTML = "";
+  addRow(el.catTable, ["항목", "감점", "횟수 / 상태", "참고"], true);
+  if (summary) {
+    for (const v of Object.values(summary.by_category)) addRow(el.catTable, [v.label, v.penalty ? "-" + v.penalty : "0", v.events + "회", v.abnormal_sec + "초"], false, [1, 2, 3]);
+  }
+  addRow(el.catTable, ["답변 내용 (군더더기·반복·키워드)", totalContentPenalty ? "-" + totalContentPenalty : "0", contentIssueCount + "문항", "답변 텍스트 기준"], false, [1, 2, 3]);
+
+  el.qResults.innerHTML = "";
+  items.forEach((it, i) => el.qResults.appendChild(buildQResult(it, i)));
+  window.scrollTo(0, 0);
+}
+
+function addRow(table, cells, head, numCols) {
+  const tr = document.createElement("tr");
+  cells.forEach((c, i) => { const td = document.createElement(head ? "th" : "td"); td.textContent = String(c); if (numCols && numCols.includes(i)) td.className = "num"; tr.appendChild(td); });
+  table.appendChild(tr);
+}
+
+function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function buildQResult(it, i) {
+  const box = mk("div", "qres");
+  box.appendChild(mk("span", "tag", it.category));
+  box.appendChild(mk("div", "q", (i + 1) + ". " + it.question));
+  box.appendChild(mk("div", "a" + (it.answer ? "" : " empty"), it.answer || "(답변 없음)"));
+  const m = mk("div", "m");
+  m.append(mk("span", null, "답변 시간 " + fmtTime(it.elapsed_sec)), mk("span", null, "총 감점 " + (it.penalty_total ? "-" + it.penalty_total : "0") + (it.content_penalty ? " (내용 -" + it.content_penalty + ")" : "")),
+    mk("span", null, it.speech.chars + "자" + (it.speech.chars_per_min ? " · 분당 " + it.speech.chars_per_min + "자" : "")), mk("span", null, "군더더기 말 후보 " + it.speech.filler_count + "회"));
+  if (it.speech && it.speech.penalty_reasons && it.speech.penalty_reasons.length) {
+    m.append(mk("span", null, "내용 감점 사유: " + it.speech.penalty_reasons.join(", ")));
+  }
+  if (it.speech && it.speech.missing_keywords && it.speech.missing_keywords.length) {
+    m.append(mk("span", null, "미언급 키워드: " + it.speech.missing_keywords.join(", ")));
+  }
+  if (it.tension_estimate) m.appendChild(mk("span", null, "긴장도(추정) " + it.tension_estimate.label + " · " + Object.entries(it.tension_estimate.ratios).filter(([, r]) => r >= 0.05).map(([k, r]) => OBS_LABEL[k] + " " + pct(r)).join(", ")));
+  box.appendChild(m);
+  if (it.keywords && it.keywords.length) {
+    const d = mk("details", "guide");
+    d.appendChild(mk("summary", null, "답변 가이드 보기 (키워드 · 감점 포인트 · 예시)"));
+    const gb = mk("div", "gb");
+    const sec1 = mk("div"); sec1.appendChild(mk("h4", null, "답변 키워드"));
+    const u1 = mk("ul"); it.keywords.forEach((k) => u1.appendChild(mk("li", null, "[" + k.label + "] " + k.hint))); sec1.appendChild(u1);
+    const sec2 = mk("div"); sec2.appendChild(mk("h4", null, "감점 포인트"));
+    const u2 = mk("ul"); it.deductions.forEach((x) => u2.appendChild(mk("li", null, x))); sec2.appendChild(u2);
+    const sec3 = mk("div"); sec3.appendChild(mk("h4", null, "답변 예시" + (it.source ? " · 출처: " + it.source : "")));
+    sec3.appendChild(mk("div", "ex", it.example));
+    gb.append(sec1, sec2, sec3); d.appendChild(gb); box.appendChild(d);
+  }
+  return box;
+}
+
+async function saveFile(name, text, type) {
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+    if (dl) { await dl.save({ filename: name, data: new Blob([text], { type }) }); return; }
+  } catch (e) { if (e && e.code === "declined") return; }
+  const blob = new Blob([text], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const stamp = () => new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+const csvCell = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+
+el.dlJson.addEventListener("click", () => { if (lastExport) saveFile("interview_" + stamp() + ".json", JSON.stringify(lastExport, null, 2), "application/json"); });
+el.dlCsv.addEventListener("click", () => {
+  if (!lastExport) return;
+  const head = ["question_id", "category", "question", "answer", "elapsed_sec", "penalty", "chars", "chars_per_min", "filler_candidates", "tension_level_estimate", "tension_index_estimate"];
+  const rows = lastExport.questions.map((q) => [q.id, q.category, q.question, q.answer, q.elapsed_sec, q.penalty_total, q.speech.chars, q.speech.chars_per_min, q.speech.filler_count, q.tension_estimate ? q.tension_estimate.label : "", q.tension_estimate ? q.tension_estimate.index : ""]);
+  if (lastExport.score) rows.push([], ["FINAL_SCORE", "", "", "", "", round(100 - lastExport.score.final_score, 1), "", "", lastExport.score.final_score]);
+  const csv = "\ufeff" + [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+  saveFile("interview_" + stamp() + ".csv", csv, "text/csv;charset=utf-8");
+});
+el.restart.addEventListener("click", () => {
+  phase = "setup"; keeper = null; scoring = false; answers = {}; penaltyEvents = [];
+  el.result.hidden = true; el.studio.hidden = false; el.setup.hidden = false; el.setup.open = true;
+  [el.setSel, el.profileSel, el.countSel, el.shuffleChk, el.redrawBtn].forEach((x) => { x.disabled = false; });
+  el.answerWrap.hidden = true; el.endRow.hidden = true; el.primaryTxt.textContent = "면접 시작하기"; el.flash.textContent = "";
+  setCam("off"); renderScore(); onSettingsChanged(); window.scrollTo(0, 0);
+});
+
+/* =====================================================================
+   이벤트 연결 / 초기화
+   ===================================================================== */
+el.primaryBtn.addEventListener("click", onPrimary);
+el.prevBtn.addEventListener("click", () => goTo(qIndex - 1));
+el.nextBtn.addEventListener("click", () => goTo(qIndex + 1));
+el.endBtn.addEventListener("click", finishInterview);
+el.camBtn.addEventListener("click", async () => {
+  if (cam.mode === "off" || cam.mode === "denied") { await enableCamera(); }
+  else if (cam.mode !== "starting") { if (phase === "running") return; disableCamera(); }
+});
+el.simBtn.addEventListener("click", startSim);
+el.noCamBtn.addEventListener("click", startNoCam);
+el.redrawBtn.addEventListener("click", () => { onSettingsChanged(); });
+[el.countSel, el.shuffleChk, el.hintChk, el.profileSel].forEach((x) => x.addEventListener("change", onSettingsChanged));
+el.setSel.addEventListener("change", () => selectSet(el.setSel.value));
+
+el.simPad.querySelectorAll(".tog").forEach((b) => {
+  const set = (on) => { sim[b.dataset.k] = on; b.setAttribute("aria-pressed", String(on)); };
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); set(true); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, () => set(false)));
+  b.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); set(true); } });
+  b.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") set(false); });
+});
+
+for (const [k, p] of Object.entries(PROFILES)) el.profileSel.add(new Option(p.name, k));
+
+(async function init() {
+  setCam("off");
+  try {
+    sets = await loadJSON("data/sets.json");
+    sets.forEach((s) => { const o = new Option(s.title, s.id); o.disabled = !s.available; el.setSel.add(o); });
+    const first = sets.find((s) => s.available);
+    if (first) { el.setSel.value = first.id; await selectSet(first.id); }
+  } catch (e) {
+    el.qText.textContent = "질문 데이터를 불러오지 못했어요. 파일 위치를 확인해 주세요. (" + e.message + ")";
+  }
+  renderScore();
+})();
+
+window.__studio = { ScoreKeeper, PROFILES, get phase() { return phase; }, get cam() { return cam; }, get score() { return keeper && keeper.score; } };
+})();
+
+</script>
+
+</body></html>
