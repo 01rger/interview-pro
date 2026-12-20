@@ -654,7 +654,7 @@ function setCam(mode, info) {
   el.camChip.textContent = chips[mode] || "CAMERA OFF";
   el.camId.textContent = mode === "sim" ? "SIM / 01" : "CAM / 01";
   const showVideo = mode === "camera" || mode === "calibrating";
-  el.video.hidden = !showVideo; el.overlay.hidden = !showVideo;
+  el.video.hidden = !showVideo; el.overlay.hidden = true;
   const center = el.camCenter;
   center.hidden = mode === "camera";
   el.camProg.hidden = mode !== "calibrating";
@@ -785,8 +785,7 @@ function analyzeFrame() {
   let head = null, eye = null;
   if (faceFound) {
     const lm = faceRes.faceLandmarks[0];
-    ctx.fillStyle = "rgba(255,255,255,.75)";
-    for (let i = 0; i < lm.length; i += 6) ctx.fillRect(lm[i].x * cv.width, lm[i].y * cv.height, 2, 2);
+    /* 얼굴 점(랜드마크) 표시는 화면에 그리지 않습니다 */
     const mats = faceRes.facialTransformationMatrixes;
     if (mats && mats.length) {
       angleHist.push(headAnglesFromMatrix(mats[0].data)); if (angleHist.length > 5) angleHist.shift();
@@ -1508,4 +1507,3 @@ window.__studio = { ScoreKeeper, PROFILES, get phase() { return phase; }, get ca
 })();
 
 </script>
-
